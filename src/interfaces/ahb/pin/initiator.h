@@ -104,7 +104,7 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> inline void initiator<DATA_W
         wait(inqueue.get_event());
         while(auto trans = inqueue.get_next_transaction()) {
             sc_assert(trans->get_data_length() * 8 <= DATA_WIDTH && "Transaction length larger than bus width, this is not supported");
-            SCCDEBUG(SCMOD) << "Recv beg req for read to addr 0x" << std::hex << trans->get_address();
+            SCCTRACE(SCMOD) << "Recv beg req for read to addr 0x" << std::hex << trans->get_address();
             auto bytes_exp = scc::ilog2(trans->get_data_length());
             auto width_exp = scc::ilog2(DATA_WIDTH / 8);
             size_t size = 0;
@@ -122,7 +122,7 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> inline void initiator<DATA_W
             do {
                 wait(HCLK_i.posedge_event());
             } while(!hready);
-            SCCDEBUG(SCMOD) << "Send end req for read to addr 0x" << std::hex << trans->get_address();
+            SCCTRACE(SCMOD) << "Send end req for read to addr 0x" << std::hex << trans->get_address();
             tlm::tlm_phase phase{tlm::END_REQ};
             sc_core::sc_time delay;
             auto res = tsckt->nb_transport_bw(*trans, phase, delay);
