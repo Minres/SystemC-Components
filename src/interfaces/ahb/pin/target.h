@@ -160,7 +160,7 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> void target<DATA_WIDTH, ADDR
                 for(size_t i = start_offs * 8, j = 0; i < DATA_WIDTH; i += 8, ++j)
                     *(uint8_t*)(gp->get_data_ptr() + j) = wdata.range(i + 7, i).to_uint();
             }
-            SCCDEBUG(SCMOD) << "Send beg req for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
+            SCCTRACE(SCMOD) << "Send beg req for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
                             << gp->get_address();
             sc_core::sc_time delay;
             tlm::tlm_phase phase{tlm::BEGIN_REQ};
@@ -170,13 +170,13 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> void target<DATA_WIDTH, ADDR
                 wait(end_req_evt);
                 phase = tlm::END_REQ;
             }
-            SCCDEBUG(SCMOD) << "Recv end req for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
+            SCCTRACE(SCMOD) << "Recv end req for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
                             << gp->get_address();
             if(phase != tlm::BEGIN_RESP) {
                 auto resp = wait4tx(resp_que);
                 sc_assert(gp == resp);
             }
-            SCCDEBUG(SCMOD) << "Recv beg resp for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
+            SCCTRACE(SCMOD) << "Recv beg resp for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
                             << gp->get_address();
             if(gp->is_read()) {
                 data_t data{0};
@@ -186,7 +186,7 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> void target<DATA_WIDTH, ADDR
             }
             delay = sc_core::SC_ZERO_TIME;
             phase = tlm::END_RESP;
-            SCCDEBUG(SCMOD) << "Send end resp for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
+            SCCTRACE(SCMOD) << "Send end resp for " << (gp->is_write() ? "write to" : "read from") << " addr 0x" << std::hex
                             << gp->get_address();
             res = isckt->nb_transport_fw(*gp, phase, delay);
             if(gp->is_response_error()) {
