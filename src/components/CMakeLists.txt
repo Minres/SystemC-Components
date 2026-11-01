@@ -6,6 +6,9 @@ if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
     add_library(${PROJECT_NAME} scc/at_router/nb_router.cpp scc/nu_router.cpp)
     add_library(scc::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
 
+    add_subdirectory(scc/pcie)
+    target_link_libraries(${PROJECT_NAME} PUBLIC scc-pcie)
+
     if(MSVC)
         target_compile_options(${PROJECT_NAME} PRIVATE /W4)
     elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
@@ -75,4 +78,5 @@ install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/scc COMPONENT components
     FILES_MATCHING # install only matched files
     PATTERN "*.h" # select header files
     PATTERN "*.fbs" # install FlatBuffers schemas
+    PATTERN "test" EXCLUDE # regression harness headers are not part of the API
 )

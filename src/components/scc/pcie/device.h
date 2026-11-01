@@ -1,0 +1,401 @@
+// Adapted from VCML for SCC: namespace, include paths and PCIe support scope.
+/******************************************************************************
+ *                                                                            *
+ * Copyright (C) 2022 MachineWare GmbH                                        *
+ * All Rights Reserved                                                        *
+ *                                                                            *
+ * This work is licensed under the terms described in the LICENSE file found  *
+ * alongside this extraction in scc/pcie/LICENSE.                                 *
+ *                                                                            *
+ ******************************************************************************/
+
+#ifndef SCC_PCIE_PCI_DEVICE_H
+#define SCC_PCIE_PCI_DEVICE_H
+
+#include "scc/pcie/details/component.h"
+#include "scc/pcie/details/range.h"
+#include "scc/pcie/details/types.h"
+#include <scc/utilities.h>
+#include <systemc>
+#include <tlm>
+
+#include "pci/pci.h"
+#include "scc/pcie/details/tlm_dmi_cache.h"
+#include "scc/pcie/details/tlm_sbi.h"
+
+namespace scc {
+namespace pci {
+
+class device;
+
+struct capability {
+    const std::string name;
+    std::vector<pcie::details::reg_base*> registers;
+    device* dev;
+
+    pcie::details::reg<std::uint8_t>* cap_id;
+    pcie::details::reg<std::uint8_t>* nxt_ptr;
+
+    capability(const std::string& nm, ::pci::pci_cap_id cap_id);
+    virtual ~capability();
+
+    template <typename T> pcie::details::reg<T>* new_cap_reg(const std::string& nm, T v, ::pci::pci_access rw);
+
+    template <typename T> pcie::details::reg<T>* new_cap_reg_ro(const std::string& nm, T val) { return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ); }
+
+    template <typename T> pcie::details::reg<T>* new_cap_reg_rw(const std::string& nm, T val) { return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ_WRITE); }
+};
+
+struct cap_pm : capability {
+    pcie::details::reg<std::uint16_t>* pm_caps;
+    pcie::details::reg<std::uint32_t>* pm_ctrl;
+
+    cap_pm(const std::string& nm, std::uint16_t caps);
+    virtual ~cap_pm() = default;
+};
+
+struct cap_msi : capability {
+    pcie::details::reg<std::uint16_t>* msi_control;
+    pcie::details::reg<std::uint32_t>* msi_addr;
+    pcie::details::reg<std::uint32_t>* msi_addr_hi;
+    pcie::details::reg<std::uint16_t>* msi_data;
+    pcie::details::reg<std::uint32_t>* msi_mask;
+    pcie::details::reg<std::uint32_t>* msi_pending;
+
+    std::size_t max_vectors() const { return 1ull << ((*msi_control >> 1) & 7); }
+    std::size_t num_vectors() const { return 1ull << ((*msi_control >> 4) & 7); }
+
+    bool is_enabled() const { return *msi_control & ::pci::PCI_MSI_ENABLE; }
+    bool is_64bit() const { return *msi_control & ::pci::PCI_MSI_64BIT; }
+    bool is_vector() const { return *msi_control & ::pci::PCI_MSI_VECTOR; }
+
+    bool is_masked(unsigned int vector) const { return msi_mask ? (*msi_mask >> vector) & 1u : false; }
+
+    bool is_pending(unsigned int vector) const { return msi_pending ? (*msi_pending >> vector) & 1u : false; }
+
+    void set_pending(unsigned int vector, bool set = true);
+
+    cap_msi(const std::string& nm, std::uint16_t msi_control);
+    virtual ~cap_msi() = default;
+};
+
+struct cap_msix : capability {
+    pcie::details::range tbl;
+    pcie::details::range pba;
+
+    unsigned int tbl_as;
+    unsigned int pba_as;
+
+    std::size_t num_vectors;
+
+    struct msix_entry {
+        std::uint64_t addr;
+        std::uint32_t data;
+        std::uint32_t ctrl;
+    };
+
+    msix_entry* msix_table;
+
+    std::uint32_t* msix_pba;
+
+    pcie::details::reg<std::uint16_t>* msix_control;
+    pcie::details::reg<std::uint32_t>* msix_bir_off;
+    pcie::details::reg<std::uint32_t>* msix_pba_off;
+
+    bool is_enabled() const { return *msix_control & ::pci::PCI_MSIX_ENABLE; }
+
+    bool is_masked(unsigned int vector) const {
+        return (*msix_control & ::pci::PCI_MSIX_ALL_MASKED) || (msix_table[vector].ctrl & ::pci::PCI_MSIX_MASKED);
+    }
+
+    bool is_pending(unsigned int vector) const { return (msix_pba[vector / 32] >> (vector % 32)) & 1; }
+
+    void set_masked(unsigned int vector, bool set = true);
+    void set_pending(unsigned int vector, bool set = true);
+
+    cap_msix(const std::string& nm, std::uint32_t bar, std::size_t nvec, std::uint32_t offset = 0);
+    virtual ~cap_msix();
+    void reset();
+    void update();
+
+    tlm::tlm_response_status read_tbl(const pcie::details::range& addr, void* data);
+    tlm::tlm_response_status write_tbl(const pcie::details::range& addr, const void* data);
+
+    tlm::tlm_response_status read_pba(const pcie::details::range& addr, void* data);
+    tlm::tlm_response_status write_pba(const pcie::details::range& addr, const void* data);
+};
+
+struct cap_pcie : capability {
+    pcie::details::reg<std::uint16_t>* flags;
+
+    pcie::details::reg<std::uint32_t>* dev_cap;
+    pcie::details::reg<std::uint16_t>* dev_ctl;
+    pcie::details::reg<std::uint16_t>* dev_sts;
+
+    pcie::details::reg<std::uint32_t>* link_cap;
+    pcie::details::reg<std::uint16_t>* link_ctl;
+    pcie::details::reg<std::uint16_t>* link_sts;
+
+    pcie::details::reg<std::uint32_t>* slot_cap;
+    pcie::details::reg<std::uint16_t>* slot_ctl;
+    pcie::details::reg<std::uint16_t>* slot_sts;
+
+    pcie::details::reg<std::uint16_t>* root_cap;
+    pcie::details::reg<std::uint16_t>* root_ctl;
+    pcie::details::reg<std::uint32_t>* root_sts;
+
+    pcie::details::reg<std::uint32_t>* dev_cap2;
+    pcie::details::reg<std::uint16_t>* dev_ctl2;
+    pcie::details::reg<std::uint16_t>* dev_sts2;
+
+    pcie::details::reg<std::uint32_t>* link_cap2;
+    pcie::details::reg<std::uint16_t>* link_ctl2;
+    pcie::details::reg<std::uint16_t>* link_sts2;
+
+    pcie::details::reg<std::uint32_t>* slot_cap2;
+    pcie::details::reg<std::uint16_t>* slot_ctl2;
+    pcie::details::reg<std::uint16_t>* slot_sts2;
+
+    cap_pcie(const std::string& nm);
+    virtual ~cap_pcie() = default;
+};
+
+/**
+ * @brief Base model for a PCI or PCI Express endpoint function.
+ *
+ * Implements configuration registers, BAR programming, capability lists,
+ * legacy interrupts, MSI, MSI-X, and memory-backed BAR accesses. PCI Express
+ * mode also creates PCI Express and power-management capabilities.
+ *
+ * Derived models declare one or more ::pci::pci_target_socket members and
+ * connect them to a host. During construction, declare BARs and optional
+ * capabilities, then add registers in the corresponding PCI_AS_BARn address
+ * spaces or supply backing memory. Override read()/write() for custom device
+ * behavior, preserving the base implementation for MSI-X and memory handling.
+ *
+ * Bind the inherited clk and rst inputs to the platform clock-period signal
+ * and reset source. DMA helpers inherited from ::pci::pci_target reach system
+ * memory through the connected host.
+ *
+ * @see host
+ */
+class device : public pcie::details::component, public ::pci::pci_target {
+    friend struct capability;
+    friend struct cap_pm;
+    friend struct cap_msi;
+    friend struct cap_msix;
+
+public:
+    //! Bits in the standard PCI command register.
+    enum pci_command_bits : std::uint16_t {
+        PCI_COMMAND_IO = pcie::details::bit(0),
+        PCI_COMMAND_MMIO = pcie::details::bit(1),
+        PCI_COMMAND_BUS_MASTER = pcie::details::bit(2),
+        PCI_COMMAND_SPECIAL = pcie::details::bit(3),
+        PCI_COMMAND_INVALIDATE = pcie::details::bit(4),
+        PCI_COMMAND_PALETTE = pcie::details::bit(5),
+        PCI_COMMAND_PARITY = pcie::details::bit(6),
+        PCI_COMMAND_WAIT = pcie::details::bit(7),
+        PCI_COMMAND_SERR = pcie::details::bit(8),
+        PCI_COMMAND_FAST_B2B = pcie::details::bit(9),
+        PCI_COMMAND_NO_IRQ = pcie::details::bit(10),
+    };
+
+    //! Bits in the standard PCI status register.
+    enum pci_status_bits : std::uint16_t {
+        PCI_STATUS_IRQ = pcie::details::bit(3),
+        PCI_STATUS_CAPABILITY_LIST = pcie::details::bit(4),
+        PCI_STATUS_66MHZ_CAPABLE = pcie::details::bit(5),
+        PCI_STATUS_FAST_B2B = pcie::details::bit(7),
+        PCI_STATUS_MASTER_PARITY_ERROR = pcie::details::bit(8),
+        PCI_STATUS_TX_TARGET_ABORT = pcie::details::bit(11),
+        PCI_STATUS_RX_TARGET_ABORT = pcie::details::bit(12),
+        PCI_STATUS_RX_MASTER_ABORT = pcie::details::bit(13),
+        PCI_STATUS_TX_SYSTEM_ERROR = pcie::details::bit(14),
+        PCI_STATUS_PARITY_ERROR = pcie::details::bit(15),
+    };
+
+    //! Return the initial status bits for the selected bus mode.
+    constexpr std::uint16_t pci_status_init(bool pcie) {
+        return pcie ? PCI_STATUS_CAPABILITY_LIST : PCI_STATUS_CAPABILITY_LIST | PCI_STATUS_66MHZ_CAPABLE | PCI_STATUS_FAST_B2B;
+    }
+
+    //! Select PCI Express mode; initialized from the supplied PCI configuration.
+    cci::cci_param<bool> pcie;
+
+    /** @name Configuration-space registers
+     * Register reset values originate from the constructor configuration and
+     * may be overridden with CCI presets before construction.
+     * @{ */
+    pcie::details::reg<std::uint16_t> pci_vendor_id;
+    pcie::details::reg<std::uint16_t> pci_device_id;
+    pcie::details::reg<std::uint16_t> pci_command;
+    pcie::details::reg<std::uint16_t> pci_status;
+    pcie::details::reg<std::uint32_t> pci_class;
+    pcie::details::reg<std::uint8_t> pci_cache_line;
+    pcie::details::reg<std::uint8_t> pci_latency_timer;
+    pcie::details::reg<std::uint8_t> pci_header_type;
+    pcie::details::reg<std::uint8_t> pci_bist;
+    pcie::details::reg<std::uint32_t, ::pci::PCI_NUM_BARS> pci_bars;
+    pcie::details::reg<std::uint16_t> pci_subvendor_id;
+    pcie::details::reg<std::uint16_t> pci_subdevice_id;
+    pcie::details::reg<std::uint8_t> pci_cap_ptr;
+    pcie::details::reg<std::uint8_t> pci_int_line;
+    pcie::details::reg<std::uint8_t> pci_int_pin;
+    pcie::details::reg<std::uint8_t> pci_min_grant;
+    pcie::details::reg<std::uint8_t> pci_max_latency;
+    pcie::details::reg<std::uint32_t> pcie_xcap;
+    /** @} */
+
+    //! Configuration offset of the most recently declared capability.
+    std::size_t curr_cap_ptr;
+    //! Next configuration offset available for capability registers.
+    std::size_t curr_cap_off;
+
+    /**
+     * @brief Construct the endpoint configuration space.
+     * @param name SystemC module name.
+     * @param config Bus mode, identification fields, class code, and interrupt pin.
+     */
+    device(const sc_core::sc_module_name& name, const ::pci::pci_config& config);
+    virtual ~device();
+    const char* kind() const override { return "scc::pci::device"; }
+    //! Restore register defaults, reset MSI-X state, and update BAR mappings.
+    virtual void reset() override;
+
+    /**
+     * @brief Declare an implemented BAR during model construction.
+     * @param barno BAR index (0 through 5); a 64-bit BAR consumes the next slot too.
+     * @param size BAR size in bytes; must be a nonzero power of two.
+     * @param type Combination of PCI_BAR_IO, PCI_BAR_64, and PCI_BAR_PREFETCH flags.
+     * @param ptr Optional caller-owned backing storage of at least size bytes.
+     *
+     * With nullptr storage, accesses can be served by registers or custom
+     * handlers. Prefetchable, memory-backed BARs can provide DMI to the host.
+     */
+    void pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, void* ptr = nullptr);
+
+    /**
+     * @brief Add power-management capability registers during construction.
+     * @param pm_caps Power-management capability flags.
+     * @note PCI Express mode already declares this capability automatically.
+     */
+    void pci_declare_pm_cap(std::uint16_t pm_caps);
+    /**
+     * @brief Add MSI registers and start the MSI delivery process.
+     * @param msi_ctrl Capability flags defining supported vectors, address width,
+     * and optional per-vector masking.
+     */
+    void pci_declare_msi_cap(std::uint16_t msi_ctrl);
+    /**
+     * @brief Add MSI-X registers, table storage, and its delivery process.
+     * @param bar Previously declared BAR containing the table and pending bits.
+     * @param num_vectors Number of supported vectors (1 through 2048).
+     * @param offset Eight-byte-aligned table offset within the BAR.
+     *
+     * The pending-bit array follows the table. Both structures must fit in
+     * the declared BAR and are serviced by the base read()/write() handlers.
+     */
+    void pci_declare_msix_cap(std::uint32_t bar, std::size_t num_vectors, std::uint32_t offset = 0);
+
+    /**
+     * @brief Update an interrupt using MSI-X, MSI, or the legacy pin, in that order.
+     * @param state Assert/set pending when true; deassert/clear pending when false.
+     * @param vector Message vector index; ignored for legacy interrupts.
+     */
+    void pci_interrupt(bool state, unsigned int vector = 0);
+    //! Assert an interrupt or mark a message vector pending.
+    void pci_raise_irq(unsigned int vec = 0) { pci_interrupt(true, vec); }
+    //! Deassert an interrupt or clear a message vector pending bit.
+    void pci_lower_irq(unsigned int vec = 0) { pci_interrupt(false, vec); }
+
+    //! Return whether an MSI-X capability exists and is enabled by software.
+    bool msix_enabled() { return m_msix && m_msix->is_enabled(); }
+    //! Update MSI-X pending state and schedule delivery for an unmasked vector.
+    void msix_interrupt(bool state, unsigned int vector);
+
+    //! Return whether an MSI capability exists and is enabled by software.
+    bool msi_enabled() { return m_msi && m_msi->is_enabled(); }
+    //! Update MSI pending state and schedule delivery for an unmasked vector.
+    void msi_interrupt(bool state, unsigned int vector);
+
+    //! Update the legacy interrupt status and the configured PCI interrupt pin.
+    void pci_legacy_interrupt(bool state);
+
+protected:
+    ::pci::pci_bar m_bars[::pci::PCI_NUM_BARS];
+    ::pci::pci_irq m_irq;
+    cap_pm* m_pm;
+    cap_msi* m_msi;
+    cap_msix* m_msix;
+    cap_pcie* m_pcie;
+    sc_core::sc_event m_msi_notify;
+    sc_core::sc_event m_msix_notify;
+    std::vector<pcie::details::reg_base*> m_temp_rw_regs;
+
+    //! Return whether read-only configuration registers are temporarily writable.
+    bool is_bypassing_cfgro() const { return !m_temp_rw_regs.empty(); }
+    //! Temporarily enable writes to read-only configuration registers, or restore protection.
+    void pci_bypass_cfgro(bool enable);
+
+    using ::pci::pci_target::pci_interrupt;
+
+    //! Translate a PCI payload into the component transaction and register dispatch path.
+    virtual void pci_transport(const ::pci::pci_target_socket& socket, ::pci::pci_payload& tx) override;
+    //! Grant BAR-relative DMI for a prefetchable BAR with backing storage.
+    virtual bool pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci::pci_payload& tx, tlm::tlm_dmi& dmi) override;
+
+    //! Copy a BAR-relative read from backing memory; return false if it cannot be served.
+    virtual bool read_mem_bar(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& sbi, unsigned int as);
+    //! Copy a BAR-relative write to backing memory; return false if it cannot be served.
+    virtual bool write_mem_bar(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& sbi, unsigned int as);
+
+    //! Handle MSI-X tables/pending bits and backing memory before the component fallback.
+    virtual tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+
+    //! Handle MSI-X tables/pending bits and backing memory before the component fallback.
+    virtual tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+
+    void msi_send(unsigned int vector);
+    void msi_process();
+
+    void msix_send(unsigned int vector);
+    void msix_process();
+
+    void write_bars(std::uint32_t val, std::size_t barno);
+
+    void write_command(std::uint16_t val);
+    void write_status(std::uint16_t val);
+
+    void write_pm_ctrl(std::uint32_t val);
+
+    void write_msi_ctrl(std::uint16_t val);
+    void write_msi_addr(std::uint32_t val);
+    void write_msi_mask(std::uint32_t val);
+
+    void write_msix_ctrl(std::uint16_t val);
+
+    void update_bars();
+    void update_irqs();
+};
+
+template <typename T> pcie::details::reg<T>* capability::new_cap_reg(const std::string& regnm, T val, ::pci::pci_access rw) {
+    auto guard = get_hierarchy_scope(dev);
+    std::string nm = fmt::sprintf("%s_%s", name.c_str(), regnm.c_str());
+    pcie::details::reg<T>* r = new pcie::details::reg<T>(::pci::PCI_AS_CFG, nm, dev->curr_cap_off, val);
+    if(pcie::details::is_write_allowed(rw))
+        r->sync_always();
+    else
+        r->sync_never();
+    r->set_access(rw);
+    registers.push_back(r);
+    dev->curr_cap_off += r->get_cell_size();
+    if(dev->curr_cap_off > 0x100)
+        SCC_PCIE_ERROR("out of PCI config space memory");
+    return r;
+}
+
+} // namespace pci
+} // namespace scc
+
+#endif
