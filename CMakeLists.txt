@@ -185,7 +185,7 @@ if(SystemC_FOUND)
         target_link_libraries(scc INTERFACE components)
     endif()
     if(NOT WITHOUT_SCC_INTERFACES)
-        target_link_libraries(scc INTERFACE interfaces)
+        target_link_libraries(scc INTERFACE scc-interfaces)
     endif()
     set_target_properties(scc PROPERTIES
         PUBLIC_HEADER ${CMAKE_CURRENT_SOURCE_DIR}/src/scc.h
@@ -207,20 +207,20 @@ if(SystemC_FOUND)
         #set(CMAKE_SHARED_LINKER_FLAGS "-Wl,--export-all-symbols")
         add_library(scc-shared SHARED $<TARGET_OBJECTS:scc-util>
             $<TARGET_OBJECTS:scc-sysc>
-            $<TARGET_OBJECTS:interfaces>
+            $<TARGET_OBJECTS:scc-interfaces>
             $<TARGET_OBJECTS:scv-tr>
             $<TARGET_OBJECTS:tlm-interfaces>
         )
         target_include_directories(scc-shared INTERFACE $<TARGET_PROPERTY:scc-util,INTERFACE_INCLUDE_DIRECTORIES>
             $<TARGET_PROPERTY:scc-sysc,INTERFACE_INCLUDE_DIRECTORIES>
-            $<TARGET_PROPERTY:interfaces,INTERFACE_INCLUDE_DIRECTORIES>
+            $<TARGET_PROPERTY:scc-interfaces,INTERFACE_INCLUDE_DIRECTORIES>
             $<TARGET_PROPERTY:scv-tr,INTERFACE_INCLUDE_DIRECTORIES>
             $<TARGET_PROPERTY:tlm-interfaces,INTERFACE_INCLUDE_DIRECTORIES>
         )
         set_target_properties(scc-shared PROPERTIES CXX_VISIBILITY_PRESET hidden)
         target_link_libraries(scc-shared PUBLIC $<TARGET_PROPERTY:scc-util,LINK_LIBRARIES>
             $<TARGET_PROPERTY:scc-sysc,LINK_LIBRARIES>
-            $<TARGET_PROPERTY:interfaces,LINK_LIBRARIES>
+            $<TARGET_PROPERTY:scc-interfaces,LINK_LIBRARIES>
             $<TARGET_PROPERTY:scv-tr,LINK_LIBRARIES>
             $<TARGET_PROPERTY:tlm-interfaces,LINK_LIBRARIES>
         )
