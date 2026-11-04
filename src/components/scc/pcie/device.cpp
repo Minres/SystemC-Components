@@ -281,6 +281,7 @@ cap_pcie::cap_pcie(const std::string& nm)
 device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 : pcie::details::component(nm)
 , ::pci::pci_target()
+, bar_out("bar_out", ::pci::PCI_NUM_BARS)
 , pcie("pcie", cfg.pcie)
 , pci_vendor_id(::pci::PCI_AS_CFG, "pci_vendor_id", 0x0, cfg.vendor_id)
 , pci_device_id(::pci::PCI_AS_CFG, "pci_device_id", 0x2, cfg.device_id)
@@ -310,6 +311,9 @@ device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 , m_pcie(nullptr)
 , m_msi_notify("msi_notify")
 , m_msix_notify("msix_notify") {
+    for(int i = 0; i < ::pci::PCI_NUM_BARS; ++i)
+        bar_out[i].register_invalidate_direct_mem_ptr(this, &device::invalidate_bar_dmi, i);
+
     pci_vendor_id.allow_read_only();
     pci_vendor_id.sync_never();
 
@@ -402,7 +406,7 @@ void device::reset() {
         m_msix->reset();
 }
 
-void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, void* ptr) {
+void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type) {
     bool is_io = type & ::pci::PCI_BAR_IO;
     bool is_64 = type & ::pci::PCI_BAR_64;
     bool is_prefetch = type & ::pci::PCI_BAR_PREFETCH;
@@ -410,7 +414,7 @@ void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, 
 
     SCC_PCIE_ERROR_ON(is_io && is_64, "IO BAR cannot be 64 bit");
     SCC_PCIE_ERROR_ON(is_io && is_prefetch, "cannot prefetch IO BAR");
-    SCC_PCIE_ERROR_ON(barno >= maxbar, "barno %d out of bounds", barno);
+    SCC_PCIE_ERROR_ON(barno < 0 || barno >= maxbar, "barno %d out of bounds", barno);
 
     m_bars[barno].size = size;
     m_bars[barno].is_io = is_io;
@@ -418,7 +422,7 @@ void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, 
     m_bars[barno].is_prefetch = is_prefetch;
     m_bars[barno].addr_lo = ::pci::PCI_BAR_UNMAPPED & ~(size - 1);
     m_bars[barno].addr_hi = is_64 ? ::pci::PCI_BAR_UNMAPPED : 0u;
-    m_bars[barno].host = (std::uint8_t*)ptr;
+    m_bars[barno].host = nullptr;
     m_bars[barno].is_implemented = true;
 
     if(is_64)
@@ -426,13 +430,13 @@ void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, 
 }
 
 void device::pci_declare_pm_cap(std::uint16_t pm_caps) {
-    auto guard = get_hierarchy_scope(this);
+    auto guard = scc::get_hierarchy_scope(this);
     SCC_PCIE_ERROR_ON(m_pm, "pci_cap_pm already declared");
     m_pm = new cap_pm("pci_cap_pm", pm_caps);
 }
 
 void device::pci_declare_msi_cap(std::uint16_t msi_ctrl) {
-    auto guard = get_hierarchy_scope(this);
+    auto guard = scc::get_hierarchy_scope(this);
     SCC_PCIE_ERROR_ON(m_msi, "pci_cap_msi already declared");
     m_msi = new cap_msi("pci_cap_msi", msi_ctrl);
     SC_HAS_PROCESS(device);
@@ -440,7 +444,7 @@ void device::pci_declare_msi_cap(std::uint16_t msi_ctrl) {
 }
 
 void device::pci_declare_msix_cap(std::uint32_t bar, std::size_t nvec, std::uint32_t offset) {
-    auto guard = get_hierarchy_scope(this);
+    auto guard = scc::get_hierarchy_scope(this);
     SCC_PCIE_ERROR_ON(m_msix, "pci_cap_msix already declared");
     m_msix = new cap_msix("pci_cap_msix", bar, nvec, offset);
     SC_HAS_PROCESS(device);
@@ -510,7 +514,8 @@ void device::pci_transport(const ::pci::pci_target_socket& sck, ::pci::pci_paylo
     tlm::tlm_command cmd = ::pci::pci_translate_command(pci.command);
     pcie::details::tx_setup(tx, cmd, pci.addr, &pci.data, pci.size);
     if(pci.space >= ::pci::PCI_AS_BAR0 && pci.space <= ::pci::PCI_AS_BAR5)
-        tx.set_dmi_allowed(m_bars[pci.space - ::pci::PCI_AS_BAR0].host);
+        tx.set_dmi_allowed(m_bars[pci.space - ::pci::PCI_AS_BAR0].is_prefetch &&
+                           bar_out[pci.space - ::pci::PCI_AS_BAR0].size() != 0);
     receive(tx, pci.debug ? pcie::details::SBI_DEBUG : pcie::details::SBI_NONE, pci.space);
     pci.response = ::pci::pci_translate_response(tx.get_response_status());
     pci.dmihint = tx.is_dmi_allowed();
@@ -520,43 +525,56 @@ bool device::pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci
     if(tx.space < ::pci::PCI_AS_BAR0 || tx.space > ::pci::PCI_AS_BAR5)
         return false;
 
-    ::pci::pci_bar* bar = m_bars + tx.space - ::pci::PCI_AS_BAR0;
-    if(!bar->is_prefetch || !bar->host || !bar->size)
+    const auto barno = tx.space - ::pci::PCI_AS_BAR0;
+    const auto& bar = m_bars[barno];
+    // Internal registers and MSI-X structures must not be bypassed by DMI.
+    if(!bar.is_prefetch || !bar.size || !bar_out[barno].size() || tx.addr >= bar.size ||
+       !get_registers(tx.space).empty() || (m_msix && (m_msix->tbl_as == tx.space || m_msix->pba_as == tx.space)))
         return false;
 
-    dmi.allow_read_write();
-    dmi.set_start_address(0);
-    dmi.set_end_address(bar->size - 1);
-    dmi.set_dmi_ptr(bar->host);
+    tlm::tlm_generic_payload query;
+    pcie::details::tx_setup(query, ::pci::pci_translate_command(tx.command), tx.addr, nullptr, tx.size);
+    if(!bar_out[barno]->get_direct_mem_ptr(query, dmi) || dmi.get_start_address() > tx.addr || dmi.get_end_address() < tx.addr)
+        return false;
+    dmi.set_end_address(std::min<std::uint64_t>(dmi.get_end_address(), bar.size - 1));
     return true;
 }
 
-bool device::read_mem_bar(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& sbi, unsigned int as) {
-    if(as < ::pci::PCI_AS_BAR0 || as > ::pci::PCI_AS_BAR5)
-        return false;
-
-    ::pci::pci_bar* bar = m_bars + as - ::pci::PCI_AS_BAR0;
-    if(bar->host == nullptr)
-        return false;
-    if(addr.end >= bar->size)
-        return false;
-
-    memcpy(data, bar->host + addr.start, addr.length());
-    return true;
+void device::invalidate_bar_dmi(int barno, sc_dt::uint64 start, sc_dt::uint64 end) {
+    const auto& bar = m_bars[barno];
+    if(!bar.size || bar.addr == ::pci::PCI_BAR_UNMAPPED || start >= bar.size || start > end)
+        return;
+    end = std::min<sc_dt::uint64>(end, bar.size - 1);
+    for(auto* socket : get_pci_target_sockets())
+        (*socket)->pci_dmi_invalidate(barno, start, end);
 }
 
-bool device::write_mem_bar(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& sbi, unsigned int as) {
+tlm::tlm_response_status device::transport_bar(tlm::tlm_command command, const pcie::details::range& addr, void* data,
+                                              const pcie::details::tlm_sbi& info, unsigned int as) {
     if(as < ::pci::PCI_AS_BAR0 || as > ::pci::PCI_AS_BAR5)
-        return false;
-
-    ::pci::pci_bar* bar = m_bars + as - ::pci::PCI_AS_BAR0;
-    if(bar->host == nullptr)
-        return false;
-    if(addr.end >= bar->size)
-        return false;
-
-    memcpy(bar->host + addr.start, data, addr.length());
-    return true;
+        return tlm::TLM_INCOMPLETE_RESPONSE;
+    const auto barno = as - ::pci::PCI_AS_BAR0;
+    if(!bar_out[barno].size())
+        return tlm::TLM_INCOMPLETE_RESPONSE;
+    if(addr.end >= m_bars[barno].size)
+        return tlm::TLM_ADDRESS_ERROR_RESPONSE;
+    tlm::tlm_generic_payload tx;
+    pcie::details::tx_setup(tx, command, addr.start, data, addr.length());
+    pcie::details::tx_set_sbi(tx, info);
+    if(info.is_debug) {
+        const auto bytes = bar_out[barno]->transport_dbg(tx);
+        if(bytes != addr.length() && tx.get_response_status() >= tlm::TLM_INCOMPLETE_RESPONSE)
+            tx.set_response_status(tlm::TLM_GENERIC_ERROR_RESPONSE);
+        else if(bytes == addr.length() && tx.get_response_status() == tlm::TLM_INCOMPLETE_RESPONSE)
+            tx.set_response_status(tlm::TLM_OK_RESPONSE);
+    } else {
+        sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
+        bar_out[barno]->b_transport(tx, delay);
+        // The PCI transport interface has no delay argument.
+        if(delay != sc_core::SC_ZERO_TIME)
+            wait(delay);
+    }
+    return tx.get_response_status();
 }
 
 tlm::tlm_response_status device::read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info, unsigned int as) {
@@ -564,8 +582,9 @@ tlm::tlm_response_status device::read(const pcie::details::range& addr, void* da
         return m_msix->read_tbl(addr, data);
     if(m_msix && m_msix->pba_as == as && addr.overlaps(m_msix->pba))
         return m_msix->read_pba(addr, data);
-    if(read_mem_bar(addr, data, info, as))
-        return tlm::TLM_OK_RESPONSE;
+    const auto status = transport_bar(tlm::TLM_READ_COMMAND, addr, data, info, as);
+    if(status != tlm::TLM_INCOMPLETE_RESPONSE)
+        return status;
     return pcie::details::component::read(addr, data, info, as);
 }
 
@@ -574,8 +593,9 @@ tlm::tlm_response_status device::write(const pcie::details::range& addr, const v
         return m_msix->write_tbl(addr, data);
     if(m_msix && m_msix->pba_as == as && addr.overlaps(m_msix->pba))
         return m_msix->write_pba(addr, data);
-    if(write_mem_bar(addr, data, info, as))
-        return tlm::TLM_OK_RESPONSE;
+    const auto status = transport_bar(tlm::TLM_WRITE_COMMAND, addr, const_cast<void*>(data), info, as);
+    if(status != tlm::TLM_INCOMPLETE_RESPONSE)
+        return status;
     return pcie::details::component::write(addr, data, info, as);
 }
 

@@ -350,11 +350,17 @@ inline hierarchy_guard get_hierarchy_scope(sc_core::sc_object* obj) {
         throw std::runtime_error("unable to create a hierarchy scope");
     return hierarchy_guard(*obj);
 }
+
 #else
+// Form the member pointer where the protected scope method is accessible.
+// It retains its sc_object member type and can be invoked on the actual object.
+struct hierarchy_scope_access : sc_core::sc_object {
+    static auto get(sc_core::sc_object* obj) { return (obj->*&hierarchy_scope_access::get_hierarchy_scope)(); }
+};
 inline auto get_hierarchy_scope(sc_core::sc_object* obj) {
     if(!obj)
         throw std::runtime_error("unable to create a hierarchy scope");
-    return obj->get_hierarchy_scope();
+    return hierarchy_scope_access::get(obj);
 }
 #endif
 

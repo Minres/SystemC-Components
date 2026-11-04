@@ -29,6 +29,26 @@ Include the models with:
 #include <scc/pcie/host.h>
 ```
 
+BAR storage is supplied through standard TLM target sockets. Declare the BAR
+size and flags, then bind its optional initiator socket:
+
+```cpp
+endpoint.pci_declare_bar(0, 0x1000, ::pci::PCI_BAR_MMIO);
+endpoint.bar_out[0](memory_target);
+```
+
+`bar_out` contains six optional tagged initiator sockets, one for each BAR.
+Transactions carry BAR-relative addresses; downstream response errors and
+annotated delays propagate through the PCI access. Debug accesses use
+`transport_dbg` without advancing time. Registers and MSI-X tables remain
+handled internally before forwarding other accesses. A 64-bit BAR uses only
+the socket for its lower slot. The former backing-pointer argument to
+`pci_declare_bar` has been removed.
+
+Prefetchable BARs forward DMI requests to the target and clip grants to the BAR
+size. Downstream DMI invalidations reach the host using BAR-relative ranges.
+DMI is disabled for BARs containing internal registers or MSI-X structures.
+
 Component reset inputs use `tlm::scc::tlm_signal_bool_in`. Bind the reset
 source's `rst` output directly to each component's `rst` input. The reset source
 broadcasts `write(bool)` transitions and `pulse()` to all bound components.
