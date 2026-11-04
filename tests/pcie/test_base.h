@@ -5,6 +5,7 @@
 
 #include "clock.h"
 #include "reset.h"
+#include "scc/pcie/details/component.h"
 #include <catch2/catch_test_macros.hpp>
 #include <exception>
 #include <functional>
@@ -15,7 +16,7 @@
 
 // Execute each Catch2 case in a persistent SystemC thread. Assertion exceptions
 // return to the test runner instead of escaping through the SystemC kernel.
-class test_base : public sc_core::sc_module {
+class test_base : public scc::pcie::details::component {
     scc::reset m_reset;
     scc::clock m_clock;
     sc_core::sc_event m_start;
@@ -52,13 +53,11 @@ protected:
     void bind_reset(scc::pcie::details::component& target) { m_reset.rst.bind(target.rst); }
     void pulse_reset() { m_reset.pulse(); }
     void write_reset(bool state) { m_reset.write(state); }
-    sc_core::sc_in<sc_core::sc_time> clk;
-    ::tlm::scc::tlm_signal_bool_in rst;
 
 public:
     SC_HAS_PROCESS(test_base);
     explicit test_base(const sc_core::sc_module_name& name)
-    : sc_core::sc_module(name), m_reset("reset"), m_clock("clock", 100 * scc::pcie::details::MHz) {
+    : component(name), m_reset("reset"), m_clock("clock", 100 * scc::pcie::details::MHz) {
         m_reset.rst.bind(rst);
         clk.bind(m_clock.clk);
         SC_THREAD(run);

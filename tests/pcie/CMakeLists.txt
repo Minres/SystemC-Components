@@ -1,18 +1,14 @@
-find_package(GTest QUIET)
-if(NOT TARGET GTest::gtest)
-    include(FetchContent)
-    FetchContent_Declare(scc_pcie_googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG v1.17.0
-    )
-    FetchContent_MakeAvailable(scc_pcie_googletest)
-endif()
-add_executable(scc-pcie-device-test
-    pcie_device.cpp
-    main.cpp
-    clock.cpp
-    reset.cpp
+project(pcie_catch2)
+
+add_executable(${PROJECT_NAME}
+    pcie_test.cpp
+    ${test_util_SOURCE_DIR}/sc_main.cpp
 )
-target_link_libraries(scc-pcie-device-test PRIVATE scc::components GTest::gtest)
-add_test(NAME scc-pcie-device COMMAND scc-pcie-device-test)
-set_tests_properties(scc-pcie-device PROPERTIES TIMEOUT 30)
+target_link_libraries(${PROJECT_NAME} PRIVATE scc::components test_util)
+
+if(NOT THREAD_SANITIZER)
+    catch_discover_tests(${PROJECT_NAME}
+        TEST_PREFIX "pcie: "
+        PROPERTIES TIMEOUT 30 LABELS pcie
+    )
+endif()

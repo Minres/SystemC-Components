@@ -12,13 +12,12 @@
 #ifndef SCC_PCIE_GENERIC_CLOCK_H
 #define SCC_PCIE_GENERIC_CLOCK_H
 
+#include <cci_configuration>
+#include <cstdint>
 #include <systemc>
 #include <tlm>
-#include "scc/pcie/details/types.h"
-
 
 namespace scc {
-namespace generic {
 
 class clock : public sc_core::sc_module {
 public:
@@ -29,12 +28,16 @@ public:
 
     clock(const clock&) = delete;
 
-    clock(const sc_core::sc_module_name& nm, std::uint64_t hz);
-    virtual ~clock();
+    clock(const sc_core::sc_module_name& nm, std::uint64_t init_hz)
+    : sc_core::sc_module(nm)
+    , hz("hz", init_hz)
+    , clk("clk", hz.get_value() ? sc_core::sc_time(1.0 / hz.get_value(), sc_core::SC_SEC) : sc_core::SC_ZERO_TIME) {}
+
+    virtual ~clock() = default;
+
     const char* kind() const override { return "scc::generic::clock"; }
 };
 
-} // namespace generic
 } // namespace scc
 
 #endif
