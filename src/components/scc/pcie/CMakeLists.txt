@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 MINRES Technologies GmbH
+
 # PCIe models extracted from VCML; no VCML headers or libraries are used.
 # The PCI protocol is provided independently by scc-interfaces.
 

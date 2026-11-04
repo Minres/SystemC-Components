@@ -1,5 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 MINRES Technologies GmbH
+
 // Copyright (C) 2022 MachineWare GmbH. Licensed under Apache-2.0.
-// Catch2 cases for the PCIe regression; the original GoogleTest suite is retained.
 #include "testbench.h"
 #include <factory.h>
 

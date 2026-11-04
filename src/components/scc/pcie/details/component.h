@@ -1,11 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 MINRES Technologies GmbH
+
 // Adapted from VCML for SCC: namespace, include paths and PCIe support scope.
 /******************************************************************************
  *                                                                            *
  * Copyright (C) 2022 MachineWare GmbH                                        *
  * All Rights Reserved                                                        *
- *                                                                            *
- * This work is licensed under the terms described in the LICENSE file found  *
- * alongside this extraction in scc/pcie/LICENSE.                                 *
  *                                                                            *
  ******************************************************************************/
 
