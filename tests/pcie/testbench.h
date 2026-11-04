@@ -99,6 +99,38 @@ public:
     using ::pci::pci_target::pci_dma_write;
 
     std::uint8_t bar4[MMAP_PCI_MMIO_SIZE];
+    tlm_utils::simple_target_socket<pcie_test_device> bar4_in;
+    unsigned bar_reads = 0, bar_writes = 0, bar_debugs = 0;
+    bool bar_error = false;
+    void bar_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
+        if(bar_error || tx.get_address() >= sizeof(bar4) || tx.get_data_length() > sizeof(bar4) - tx.get_address()) {
+            tx.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+            return;
+        }
+        if(tx.is_read()) {
+            ++bar_reads;
+            std::memcpy(tx.get_data_ptr(), bar4 + tx.get_address(), tx.get_data_length());
+        } else {
+            ++bar_writes;
+            std::memcpy(bar4 + tx.get_address(), tx.get_data_ptr(), tx.get_data_length());
+        }
+        delay += sc_core::sc_time(7, sc_core::SC_NS);
+        tx.set_dmi_allowed(true);
+        tx.set_response_status(tlm::TLM_OK_RESPONSE);
+    }
+    unsigned bar_debug(tlm::tlm_generic_payload& tx) {
+        ++bar_debugs;
+        auto delay = sc_core::SC_ZERO_TIME;
+        bar_transport(tx, delay);
+        return tx.is_response_ok() ? tx.get_data_length() : 0;
+    }
+    bool bar_dmi(tlm::tlm_generic_payload&, tlm::tlm_dmi& dmi) {
+        dmi.set_start_address(0);
+        dmi.set_end_address(sizeof(bar4) - 1);
+        dmi.set_dmi_ptr(bar4);
+        dmi.allow_read_write();
+        return true;
+    }
 
     ::pci::pci_target_socket pci_in;
     scc::pcie::details::reg<std::uint32_t> test_reg;
@@ -115,6 +147,7 @@ public:
     pcie_test_device(const sc_core::sc_module_name& nm)
     : device(nm, TEST_CONFIG)
     , bar4()
+    , bar4_in("bar4_in")
     , pci_in("PCI_IN")
     , test_reg(::pci::PCI_AS_BAR0, "TEST_REG", TEST_REG_OFFSET, 1234)
     , test_reg_io(::pci::PCI_AS_BAR2, "TEST_REG_IO", TEST_REG_IO_OFF, 0x1234)
@@ -126,7 +159,11 @@ public:
         test_reg_io.on_write(&pcie_test_device::write_test_reg_io);
         pci_declare_bar(2, MMAP_PCI_IO_SIZE, ::pci::PCI_BAR_IO);
         pci_declare_bar(3, MMAP_PCI_MSIX_TABLE_SIZE, ::pci::PCI_BAR_MMIO);
-        pci_declare_bar(4, MMAP_PCI_MMIO_SIZE, ::pci::PCI_BAR_MMIO | ::pci::PCI_BAR_PREFETCH | ::pci::PCI_BAR_64, bar4);
+        pci_declare_bar(4, MMAP_PCI_MMIO_SIZE, ::pci::PCI_BAR_MMIO | ::pci::PCI_BAR_PREFETCH | ::pci::PCI_BAR_64);
+        bar4_in.register_b_transport(this, &pcie_test_device::bar_transport);
+        bar4_in.register_transport_dbg(this, &pcie_test_device::bar_debug);
+        bar4_in.register_get_direct_mem_ptr(this, &pcie_test_device::bar_dmi);
+        bar_out[4](bar4_in);
         pci_declare_msi_cap(::pci::PCI_MSI_VECTOR | ::pci::PCI_MSI_QMASK32);
         pci_declare_msix_cap(3, TEST_MSIX_NVEC, TEST_MSIX_TBL_OFFSET);
     }
@@ -924,14 +961,35 @@ public:
         pcie_write_cfg(0, PCI_BAR4_OFFSET, (std::uint32_t)bar4);
 
         val = 0x87654321;
+        const auto writes_before = pcie_device.bar_writes;
+        const auto before_bar_write = sc_core::sc_time_stamp();
         {
             INFO("BAR4 setup failed: cannot write BAR4 range");
             CHECK((writew(mmio, MMAP_PCI_MMIO_ADDR, val)) == tlm::TLM_OK_RESPONSE);
         }
+        CHECK(pcie_device.bar_writes == writes_before + 1);
+        CHECK(sc_core::sc_time_stamp() - before_bar_write >= sc_core::sc_time(7, sc_core::SC_NS));
         CHECK((pcie_device.bar4[0]) == (0x21));
         CHECK((pcie_device.bar4[1]) == (0x43));
         CHECK((pcie_device.bar4[2]) == (0x65));
         CHECK((pcie_device.bar4[3]) == (0x87));
+
+        const auto reads_before = pcie_device.bar_reads;
+        std::uint32_t forwarded = 0;
+        CHECK(readw(mmio, MMAP_PCI_MMIO_ADDR, forwarded) == tlm::TLM_OK_RESPONSE);
+        CHECK(forwarded == val);
+        CHECK(pcie_device.bar_reads == reads_before + 1);
+        tlm::tlm_generic_payload bar_debug;
+        scc::pcie::details::tx_setup(bar_debug, tlm::TLM_READ_COMMAND, MMAP_PCI_MMIO_ADDR, &forwarded, sizeof(forwarded));
+        const auto debug_before = pcie_device.bar_debugs;
+        const auto debug_time = sc_core::sc_time_stamp();
+        CHECK(mmio->transport_dbg(bar_debug) == sizeof(forwarded));
+        CHECK(forwarded == val);
+        CHECK(pcie_device.bar_debugs == debug_before + 1);
+        CHECK(sc_core::sc_time_stamp() == debug_time);
+        pcie_device.bar_error = true;
+        CHECK(readw(mmio, MMAP_PCI_MMIO_ADDR, forwarded) == tlm::TLM_ADDRESS_ERROR_RESPONSE);
+        pcie_device.bar_error = false;
 
         auto allow_dmi = cci::cci_get_broker().get_param_handle(std::string(pcie_device.pci_in.name()) + ".allow_dmi");
         REQUIRE(allow_dmi.is_valid());
@@ -946,6 +1004,11 @@ public:
 
         std::uint8_t* dmi = lookup_mmio_dmi(MMAP_PCI_MMIO_ADDR, MMAP_PCI_MMIO_SIZE);
         CHECK((dmi) == (pcie_device.bar4));
+        CHECK(mmio_dmi_valid);
+
+        pcie_device.bar4_in->invalidate_direct_mem_ptr(0, MMAP_PCI_MMIO_SIZE - 1);
+        CHECK_FALSE(mmio_dmi_valid);
+        CHECK(lookup_mmio_dmi(MMAP_PCI_MMIO_ADDR, MMAP_PCI_MMIO_SIZE) == pcie_device.bar4);
         CHECK(mmio_dmi_valid);
 
         //

@@ -160,7 +160,7 @@ reg_bank& component::lookup_address_space(unsigned int as) {
     if(it != m_registers.end())
         return *it->second;
 
-    auto guard = get_hierarchy_scope(this);
+    auto guard = scc::get_hierarchy_scope(this);
     reg_bank* bank = new reg_bank(fmt::sprintf("as%d", (int)as).c_str());
     m_registers[as] = bank;
     return *bank;
@@ -405,7 +405,7 @@ void component::handle_clock_update(std::uint64_t oldclk, std::uint64_t newclk) 
 component::target_state& component::target_for(unsigned int as) {
     auto& state = m_targets[as];
     if(!state) {
-        auto guard = get_hierarchy_scope(this);
+        auto guard = scc::get_hierarchy_scope(this);
         state = std::make_unique<target_state>();
     }
     return *state;

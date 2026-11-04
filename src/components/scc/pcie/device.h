@@ -18,6 +18,7 @@
 #include <scc/utilities.h>
 #include <systemc>
 #include <tlm>
+#include <tlm_utils/simple_initiator_socket.h>
 
 #include "pci/pci.h"
 #include "scc/pcie/details/tlm_dmi_cache.h"
@@ -164,14 +165,14 @@ struct cap_pcie : capability {
  * @brief Base model for a PCI or PCI Express endpoint function.
  *
  * Implements configuration registers, BAR programming, capability lists,
- * legacy interrupts, MSI, MSI-X, and memory-backed BAR accesses. PCI Express
+ * legacy interrupts, MSI, MSI-X, and socket-backed BAR accesses. PCI Express
  * mode also creates PCI Express and power-management capabilities.
  *
  * Derived models declare one or more ::pci::pci_target_socket members and
  * connect them to a host. During construction, declare BARs and optional
  * capabilities, then add registers in the corresponding PCI_AS_BARn address
- * spaces or supply backing memory. Override read()/write() for custom device
- * behavior, preserving the base implementation for MSI-X and memory handling.
+ * spaces or bind BAR initiator sockets. Override read()/write() for custom device
+ * behavior, preserving the base implementation for MSI-X and BAR forwarding.
  *
  * Bind the inherited clk and rst inputs to the platform clock-period signal
  * and reset source. DMA helpers inherited from ::pci::pci_target reach system
@@ -219,6 +220,13 @@ public:
     constexpr std::uint16_t pci_status_init(bool pcie) {
         return pcie ? PCI_STATUS_CAPABILITY_LIST : PCI_STATUS_CAPABILITY_LIST | PCI_STATUS_66MHZ_CAPABLE | PCI_STATUS_FAST_B2B;
     }
+
+    /** Optional downstream sockets, indexed by BAR number (0 through 5).
+     * Bind bar_out[n] to a memory or peripheral target. Addresses are relative
+     * to the BAR; registers and MSI-X structures are handled internally first.
+     * For a 64-bit BAR, bind only its lower-numbered slot.
+     */
+    sc_core::sc_vector<tlm_utils::simple_initiator_socket_tagged_optional<device>> bar_out;
 
     //! Select PCI Express mode; initialized from the supplied PCI configuration.
     cci::cci_param<bool> pcie;
@@ -268,12 +276,11 @@ public:
      * @param barno BAR index (0 through 5); a 64-bit BAR consumes the next slot too.
      * @param size BAR size in bytes; must be a nonzero power of two.
      * @param type Combination of PCI_BAR_IO, PCI_BAR_64, and PCI_BAR_PREFETCH flags.
-     * @param ptr Optional caller-owned backing storage of at least size bytes.
      *
-     * With nullptr storage, accesses can be served by registers or custom
-     * handlers. Prefetchable, memory-backed BARs can provide DMI to the host.
+     * Bind bar_out[barno] to serve accesses through TLM, or use registers and
+     * custom handlers. Prefetchable BARs forward downstream DMI grants.
      */
-    void pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type, void* ptr = nullptr);
+    void pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type);
 
     /**
      * @brief Add power-management capability registers during construction.
@@ -342,19 +349,19 @@ protected:
 
     //! Translate a PCI payload into the component transaction and register dispatch path.
     virtual void pci_transport(const ::pci::pci_target_socket& socket, ::pci::pci_payload& tx) override;
-    //! Grant BAR-relative DMI for a prefetchable BAR with backing storage.
+    //! Forward DMI queries for prefetchable BARs to the bound target.
     virtual bool pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci::pci_payload& tx, tlm::tlm_dmi& dmi) override;
 
-    //! Copy a BAR-relative read from backing memory; return false if it cannot be served.
-    virtual bool read_mem_bar(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& sbi, unsigned int as);
-    //! Copy a BAR-relative write to backing memory; return false if it cannot be served.
-    virtual bool write_mem_bar(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& sbi, unsigned int as);
+    //! Forward a BAR-relative transaction, consuming annotated delay for PCI.
+    tlm::tlm_response_status transport_bar(tlm::tlm_command command, const pcie::details::range& addr, void* data,
+                                         const pcie::details::tlm_sbi& info, unsigned int as);
+    //! Relay downstream invalidations to all connected PCI hosts.
+    void invalidate_bar_dmi(int barno, sc_dt::uint64 start, sc_dt::uint64 end);
 
-    //! Handle MSI-X tables/pending bits and backing memory before the component fallback.
-    virtual tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
-
-    //! Handle MSI-X tables/pending bits and backing memory before the component fallback.
-    virtual tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+    //! Handle MSI-X structures before forwarding to the BAR target.
+    tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+    //! Handle MSI-X structures before forwarding to the BAR target.
+    tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
 
     void msi_send(unsigned int vector);
     void msi_process();
@@ -380,7 +387,7 @@ protected:
 };
 
 template <typename T> pcie::details::reg<T>* capability::new_cap_reg(const std::string& regnm, T val, ::pci::pci_access rw) {
-    auto guard = get_hierarchy_scope(dev);
+    auto guard = scc::get_hierarchy_scope(dev);
     std::string nm = fmt::sprintf("%s_%s", name.c_str(), regnm.c_str());
     pcie::details::reg<T>* r = new pcie::details::reg<T>(::pci::PCI_AS_CFG, nm, dev->curr_cap_off, val);
     if(pcie::details::is_write_allowed(rw))
