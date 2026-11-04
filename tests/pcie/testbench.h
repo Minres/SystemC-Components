@@ -12,7 +12,7 @@
  *                                                                            *
  ******************************************************************************/
 
-#include "simulation.h"
+#include "test_base.h"
 #include <scc/router.h>
 #include <tlm/scc/signal_target_mixin.h>
 #include <tlm_utils/simple_initiator_socket.h>
@@ -209,7 +209,7 @@ public:
                 std::memcpy(tx.get_data_ptr(), dma_memory.data() + offset, tx.get_data_length());
             else
                 std::memcpy(dma_memory.data() + offset, tx.get_data_ptr(), tx.get_data_length());
-            delay += clk->read();
+            delay += clock_cycle();
             tx.set_dmi_allowed(dma_dmi_enabled);
             tx.set_response_status(tlm::TLM_OK_RESPONSE);
             return;
@@ -488,12 +488,12 @@ public:
 
         write_reset(true);
         auto release_reset = sc_core::sc_spawn([this] {
-            wait(2 * clk.read());
+            wait(clock_cycles(2));
             write_reset(false);
         });
         const auto start = sc_core::sc_time_stamp();
         pcie_device.wait_clock_cycle();
-        CHECK((sc_core::sc_time_stamp() - start) == (3 * clk->read()));
+        CHECK((sc_core::sc_time_stamp() - start) == (clock_cycles(3)));
         CHECK(release_reset.terminated());
     }
 
@@ -517,7 +517,7 @@ public:
         REQUIRE(other_device.pci_dma_read(addr, sizeof(readback), &readback));
         CHECK((dma_cpuid) == (15));
         CHECK((readback) == (value));
-        CHECK((sc_core::sc_time_stamp() - start) >= (2 * clk->read()));
+        CHECK((sc_core::sc_time_stamp() - start) >= (clock_cycles(2)));
         CHECK((dma_transports) == (2u));
 
         dma_dmi_enabled = true;
@@ -551,11 +551,11 @@ public:
         std::uint32_t value = 0x98765432, readback = 0;
         auto before = sc_core::sc_time_stamp();
         REQUIRE((writew(mmio, 0x30000, value)) == tlm::TLM_OK_RESPONSE);
-        CHECK((sc_core::sc_time_stamp() - before) == (2 * clk->read()));
+        CHECK((sc_core::sc_time_stamp() - before) == (clock_cycles(2)));
         CHECK_FALSE(native_target.last_debug);
         before = sc_core::sc_time_stamp();
         REQUIRE((readw(mmio, 0x30000, readback)) == tlm::TLM_OK_RESPONSE);
-        CHECK((sc_core::sc_time_stamp() - before) == (clk->read()));
+        CHECK((sc_core::sc_time_stamp() - before) == (clock_cycle()));
         CHECK((readback) == (value));
 
         tlm::tlm_generic_payload debug;
@@ -574,9 +574,9 @@ public:
         REQUIRE(mmio->get_direct_mem_ptr(query, dmi));
         CHECK((dmi.get_dmi_ptr()) == (native_target.memory.data()));
         CHECK((dmi.get_start_address()) == (0x30100u));
-        CHECK((dmi.get_read_latency()) == (clk->read()));
-        CHECK((dmi.get_write_latency()) == (2 * clk->read()));
-        const sc_core::sc_time original_period = clk->read();
+        CHECK((dmi.get_read_latency()) == (clock_cycle()));
+        CHECK((dmi.get_write_latency()) == (clock_cycles(2)));
+        const sc_core::sc_time original_period = clock_cycle();
         auto clock_invalidations = mmio_invalidations;
         set_clock_period(original_period * 2);
         wait(clk.value_changed_event());
@@ -591,12 +591,12 @@ public:
         wait(sc_core::SC_ZERO_TIME);
 
         auto invalidations = mmio_invalidations;
-        native_target.remap_dmi(2 * clk->read(), 3 * clk->read());
+        native_target.remap_dmi(clock_cycles(2), clock_cycles(3));
         CHECK((mmio_invalidations) > (invalidations));
         query.set_address(0x30100);
         REQUIRE(mmio->get_direct_mem_ptr(query, dmi));
-        CHECK((dmi.get_read_latency()) == (2 * clk->read()));
-        CHECK((dmi.get_write_latency()) == (3 * clk->read()));
+        CHECK((dmi.get_read_latency()) == (clock_cycles(2)));
+        CHECK((dmi.get_write_latency()) == (clock_cycles(3)));
         invalidations = mmio_invalidations;
         native_target.unmap_dmi(0x100, 0x13f);
         CHECK((mmio_invalidations) > (invalidations));
@@ -714,7 +714,7 @@ public:
             INFO("BAR2 setup failed: cannot read BAR2 range");
             CHECK((writew(io, MMAP_PCI_IO_ADDR + TEST_REG_IO_OFF, 0x1234)) == tlm::TLM_OK_RESPONSE);
         }
-        wait(clk->read());
+        wait_clock_cycle();
         {
             INFO("MSI did not arrive");
             CHECK((msi_data) == (0xa00 | TEST_IRQ_VECTOR));
@@ -740,7 +740,7 @@ public:
             INFO("BAR0 setup failed: cannot read BAR2 range");
             CHECK((writew(io, MMAP_PCI_IO_ADDR + TEST_REG_IO_OFF, 0x1234)) == tlm::TLM_OK_RESPONSE);
         }
-        wait(clk->read());
+        wait_clock_cycle();
         {
             INFO("MSI arrived despite masked");
             CHECK((msi_data) == (0));
@@ -852,7 +852,7 @@ public:
             INFO("BAR2 setup failed: cannot read BAR2 range");
             CHECK((writew(io, MMAP_PCI_IO_ADDR + TEST_REG_IO_OFF, 0x1234)) == tlm::TLM_OK_RESPONSE);
         }
-        wait(clk->read());
+        wait_clock_cycle();
         {
             INFO("got MSIX address despite masked");
             CHECK((msi_addr) == (0));
@@ -874,7 +874,7 @@ public:
             INFO("cannot write MSIX vector table");
             CHECK((writew(mmio, msix_table_addr + 12, msix_mask)) == tlm::TLM_OK_RESPONSE);
         }
-        wait(clk->read());
+        wait_clock_cycle();
         {
             INFO("got wrong MSIX address");
             CHECK((msi_addr) == (msix_addr));
