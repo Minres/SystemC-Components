@@ -1,5 +1,5 @@
-#ifndef SCC_TEST_PCIE_CATCH2_TESTBENCH_H
-#define SCC_TEST_PCIE_CATCH2_TESTBENCH_H
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 MINRES Technologies GmbH
 
 // PCIe Catch2 testbench adapted from the extracted VCML regression.
 /******************************************************************************
@@ -7,10 +7,10 @@
  * Copyright (C) 2022 MachineWare GmbH                                        *
  * All Rights Reserved                                                        *
  *                                                                            *
- * This work is licensed under the terms described in the LICENSE file found  *
- * alongside this extraction in scc/pcie/LICENSE.                                 *
- *                                                                            *
  ******************************************************************************/
+
+#ifndef SCC_TEST_PCIE_CATCH2_TESTBENCH_H
+#define SCC_TEST_PCIE_CATCH2_TESTBENCH_H
 
 #include "test_base.h"
 #include <scc/router.h>

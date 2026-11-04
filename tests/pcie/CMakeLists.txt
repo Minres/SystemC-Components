@@ -1,4 +1,4 @@
-project(pcie_catch2)
+project(pcie)
 
 add_executable(${PROJECT_NAME}
     pcie_test.cpp

@@ -1,3 +1,8 @@
+<!--
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 MINRES Technologies GmbH
+-->
+
 # PCIe components
 
 This directory contains the PCI/PCIe host and device models and the supporting

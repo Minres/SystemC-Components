@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 MINRES Technologies GmbH
+
 // PCIe simulation harness adapted from VCML test/testing.{h,cpp}.
 // Copyright (C) 2022 MachineWare GmbH. Licensed under Apache-2.0.
 #ifndef SCC_TEST_PCIE_CATCH2_SIMULATION_H
