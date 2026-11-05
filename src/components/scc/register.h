@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <memory>
 
+#include "cci/cfg/cci_param_typed.h"
 #include "resetable.h"
 #include "resource_access_if.h"
 #include "scc/report.h"
@@ -82,6 +83,12 @@ public:
 
     cci::cci_param<bool> enable_tracing;
     cci::cci_param<bool> enable_side_effect;
+    //! \brief the reset value
+    cci::cci_param<DATATYPE> res_val;
+    //! \brief the SW read mask
+    cci::cci_param<DATATYPE>  rdmask;
+    //! \brief the SW write mask
+    cci::cci_param<DATATYPE>  wrmask;
     /**
      * @fn  sc_register(sc_core::sc_module_name, DATATYPE&, const DATATYPE, resetable&,
      * DATATYPE=get_max_uval<DATATYPE>(), DATATYPE=get_max_uval<DATATYPE>())
@@ -101,11 +108,12 @@ public:
                      "enables tracing of this register", cci::CCI_ABSOLUTE_NAME}
     , enable_side_effect{std::string(name()) + ".enableSideEffect", true, "enables side effect in debug read/write operations",
                          cci::CCI_ABSOLUTE_NAME}
-    , res_val(reset_val)
-    , rdmask(rdmask)
-    , wrmask(wrmask)
+    , res_val(std::string(nm) + ".reset_value", reset_val)
+    , rdmask(std::string(nm) + ".read_mask", rdmask)
+    , wrmask(std::string(nm) + ".write_mask", wrmask)
     , storage(storage) {
         owner.register_resource(this);
+        res_val.lock();
     }
     /**
      * @fn  ~sc_register()
@@ -205,10 +213,12 @@ public:
             return write(data, length, offset, d);
         }
 
-        SCC_ASSERT("Offset out of range" && offset == 0);
-        if(length != sizeof(DATATYPE))
+        if(length > sizeof(DATATYPE))
             return false;
-        storage = *reinterpret_cast<const DATATYPE*>(data);
+        auto temp(storage);
+        auto beg = reinterpret_cast<uint8_t*>(&temp) + offset;
+        std::copy(data, data + length, beg);
+        storage = (temp & wrmask) | (storage & ~wrmask);
         return true;
     }
     /**
@@ -328,12 +338,6 @@ public:
      * @param trf the trace file
      */
     void trace(sc_core::sc_trace_file* trf) const override { sc_core::sc_trace(trf, storage, this->name()); }
-    //! \brief the reset value
-    const DATATYPE res_val;
-    //! \brief the SW read mask
-    const DATATYPE rdmask;
-    //! \brief the SW write mask
-    const DATATYPE wrmask;
 
 private:
     const char* kind() const override { return "sc_register"; }
@@ -355,14 +359,16 @@ private:
 template <typename DATATYPE> using sc_register = impl::sc_register<typename impl::helper<DATATYPE>::Type>;
 
 template <typename DATATYPE> struct sc_register_w_storage {
-    static_assert(std::is_default_constructible<DATATYPE>::value, "DATATYPE must be default constructible");
+    static_assert(std::is_copy_constructible<DATATYPE>::value, "DATATYPE must be default constructible");
 
     DATATYPE v;
-    sc_register<DATATYPE> r{v};
+    sc_register<DATATYPE> r;
 
     sc_register_w_storage(sc_core::sc_module_name nm, const DATATYPE reset_val, resetable& owner,
                           DATATYPE rdmask = impl::get_max_uval<DATATYPE>(), DATATYPE wrmask = impl::get_max_uval<DATATYPE>())
-    : v(reset_val), r(nm, reset_val, owner, rdmask, wrmask) {}
+    : v(reset_val)
+    , r(nm, v, reset_val, owner, rdmask, wrmask) {
+    }
 };
 
 /**
