@@ -15,6 +15,61 @@
 namespace scc {
 namespace pci {
 
+configuration_registers::configuration_registers(const ::pci::pci_config& cfg, bool pcie, std::function<void()> sync,
+                                                 std::function<bool()> big_endian)
+: scc::tlm_target<64>(m_clock, "cfg_socket")
+, m_bar_reset_value("pci_bars.reset_value", std::vector<std::uint32_t>(::pci::PCI_NUM_BARS), "Register reset values")
+, m_sync(std::move(sync))
+, m_big_endian(std::move(big_endian))
+, pci_vendor_id("pci_vendor_id", cfg.vendor_id, *this)
+, pci_device_id("pci_device_id", cfg.device_id, *this)
+, pci_command("pci_command", 0, *this)
+, pci_status("pci_status",
+             pcie ? device::PCI_STATUS_CAPABILITY_LIST
+                  : device::PCI_STATUS_CAPABILITY_LIST | device::PCI_STATUS_66MHZ_CAPABLE | device::PCI_STATUS_FAST_B2B,
+             *this)
+, pci_class("pci_class", cfg.class_code, *this)
+, pci_cache_line("pci_cache_line", 0, *this)
+, pci_latency_timer("pci_latency_timer", 0, *this)
+, pci_header_type("pci_header_type", 0, *this)
+, pci_bist("pci_bist", 0, *this)
+, pci_bars{{scc::sc_register_w_storage<std::uint32_t>("pci_bars_0", m_bar_reset_value.get_value().at(0), *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_1", m_bar_reset_value.get_value().at(1), *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_2", m_bar_reset_value.get_value().at(2), *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_3", m_bar_reset_value.get_value().at(3), *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_4", m_bar_reset_value.get_value().at(4), *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_5", m_bar_reset_value.get_value().at(5), *this)}}
+, pci_subvendor_id("pci_subvendor_id", cfg.subvendor_id, *this)
+, pci_subdevice_id("pci_subdevice_id", cfg.subsystem_id, *this)
+, pci_cap_ptr("pci_cap_ptr", 0, *this)
+, pci_int_line("pci_int_line", 0, *this)
+, pci_int_pin("pci_int_pin", cfg.int_pin, *this)
+, pci_min_grant("pci_min_grant", ::pci::pci_get_min_grant(cfg), *this)
+, pci_max_latency("pci_max_latency", ::pci::pci_get_max_lat(cfg), *this)
+, pcie_xcap("pcie_xcap", 0, *this) {
+    m_bar_reset_value.lock();
+    map(pci_vendor_id, 0x0, ::pci::PCI_ACCESS_READ, false);
+    map(pci_device_id, 0x2, ::pci::PCI_ACCESS_READ, false);
+    map(pci_command, 0x4, ::pci::PCI_ACCESS_READ_WRITE, true);
+    map(pci_status, 0x6, ::pci::PCI_ACCESS_READ_WRITE, true);
+    map(pci_class, 0x8, ::pci::PCI_ACCESS_READ, false);
+    map(pci_cache_line, 0xc, ::pci::PCI_ACCESS_READ_WRITE, false);
+    map(pci_latency_timer, 0xd, ::pci::PCI_ACCESS_READ_WRITE, false);
+    map(pci_header_type, 0xe, ::pci::PCI_ACCESS_READ_WRITE, false);
+    map(pci_bist, 0xf, ::pci::PCI_ACCESS_READ_WRITE, true);
+    for(std::size_t i = 0; i < pci_bars.size(); ++i)
+        map(pci_bars[i], 0x10 + 4 * i, ::pci::PCI_ACCESS_READ_WRITE, true);
+    map(pci_subvendor_id, 0x2c, ::pci::PCI_ACCESS_READ, false);
+    map(pci_subdevice_id, 0x2e, ::pci::PCI_ACCESS_READ, false);
+    map(pci_cap_ptr, 0x34, ::pci::PCI_ACCESS_READ, false);
+    map(pci_int_line, 0x3c, ::pci::PCI_ACCESS_READ_WRITE, true);
+    map(pci_int_pin, 0x3d, ::pci::PCI_ACCESS_READ, true);
+    map(pci_min_grant, 0x3e, ::pci::PCI_ACCESS_READ_WRITE, false);
+    map(pci_max_latency, 0x3f, ::pci::PCI_ACCESS_READ_WRITE, false);
+    map(pcie_xcap, 0x100, ::pci::PCI_ACCESS_READ, false);
+
+}
+
 capability::capability(const std::string& nm, ::pci::pci_cap_id id)
 : name(nm)
 , registers()
@@ -31,8 +86,7 @@ capability::capability(const std::string& nm, ::pci::pci_cap_id id)
 }
 
 capability::~capability() {
-    for(pcie::details::reg_base* reg : registers)
-        delete reg;
+    // Configuration registers are owned by cfg_regs.
 }
 
 cap_pm::cap_pm(const std::string& nm, std::uint16_t caps)
@@ -41,7 +95,10 @@ cap_pm::cap_pm(const std::string& nm, std::uint16_t caps)
 , pm_ctrl() {
     pm_caps = new_cap_reg_ro<std::uint16_t>("pm_caps", caps);
     pm_ctrl = new_cap_reg_rw<std::uint32_t>("pm_ctrl", 0);
-    pm_ctrl->on_write(&device::write_pm_ctrl);
+    pm_ctrl->r.set_write_cb([this](auto&, const auto& value) {
+        dev->write_pm_ctrl(value);
+        return true;
+    });
 }
 
 void cap_msi::set_pending(unsigned int vector, bool set) {
@@ -51,9 +108,9 @@ void cap_msi::set_pending(unsigned int vector, bool set) {
     const std::uint32_t mask = 1u << vector;
 
     if(set)
-        *msi_pending |= mask;
+        msi_pending->v |= mask;
     else
-        *msi_pending &= ~mask;
+        msi_pending->v &= ~mask;
 }
 
 cap_msi::cap_msi(const std::string& nm, std::uint16_t control)
@@ -65,9 +122,15 @@ cap_msi::cap_msi(const std::string& nm, std::uint16_t control)
 , msi_mask()
 , msi_pending() {
     msi_control = new_cap_reg_rw<std::uint16_t>("msi_control", control);
-    msi_control->on_write(&device::write_msi_ctrl);
+    msi_control->r.set_write_cb([this](auto&, const auto& value) {
+        dev->write_msi_ctrl(value);
+        return true;
+    });
     msi_addr = new_cap_reg_rw<std::uint32_t>("msi_addr", 0);
-    msi_addr->on_write(&device::write_msi_addr);
+    msi_addr->r.set_write_cb([this](auto&, const auto& value) {
+        dev->write_msi_addr(value);
+        return true;
+    });
 
     if(control & ::pci::PCI_MSI_64BIT)
         msi_addr_hi = new_cap_reg_rw<std::uint32_t>("msi_addr_hi", 0);
@@ -77,7 +140,10 @@ cap_msi::cap_msi(const std::string& nm, std::uint16_t control)
 
     if(control & ::pci::PCI_MSI_VECTOR) {
         msi_mask = new_cap_reg_rw<std::uint32_t>("msi_mask", 0);
-        msi_mask->on_write(&device::write_msi_mask);
+        msi_mask->r.set_write_cb([this](auto&, const auto& value) {
+            dev->write_msi_mask(value);
+            return true;
+        });
         msi_pending = new_cap_reg_ro<std::uint32_t>("msi_pending", 0);
     }
 }
@@ -132,17 +198,22 @@ cap_msix::cap_msix(const std::string& nm, std::uint32_t bar, std::size_t nvec, s
         SCC_PCIE_ERROR("too many MSIX vectors: %zu", nvec);
 
     msix_control = new_cap_reg_rw<std::uint16_t>("msix_control", control);
-    msix_control->on_write(&device::write_msix_ctrl);
+    msix_control->r.set_write_cb([this](auto&, const auto& value) {
+        dev->write_msix_ctrl(value);
+        return true;
+    });
     msix_bir_off = new_cap_reg_ro<std::uint32_t>("msix_bir_off", tbl_off);
-    msix_bir_off->on_write([&](std::uint32_t val) -> void {
-        *msix_bir_off = val;
+    msix_bir_off->r.set_write_cb([this](auto&, const std::uint32_t& val) {
+        msix_bir_off->v = val;
         update();
+        return true;
     });
 
     msix_pba_off = new_cap_reg_ro<std::uint32_t>("msix_pba_off", pba_off);
-    msix_pba_off->on_write([&](std::uint32_t val) -> void {
-        *msix_pba_off = val;
+    msix_pba_off->r.set_write_cb([this](auto&, const std::uint32_t& val) {
+        msix_pba_off->v = val;
         update();
+        return true;
     });
 
     update();
@@ -166,15 +237,15 @@ void cap_msix::reset() {
 }
 
 void cap_msix::update() {
-    std::uint32_t num_vec = (*msix_control & ::pci::PCI_MSIX_TABLE_SIZE_MASK) + 1;
-    std::uint32_t tbl_bar = *msix_bir_off & ::pci::PCI_MSIX_BIR_MASK;
-    std::uint32_t pba_bar = *msix_pba_off & ::pci::PCI_MSIX_BIR_MASK;
+    std::uint32_t num_vec = (msix_control->v & ::pci::PCI_MSIX_TABLE_SIZE_MASK) + 1;
+    std::uint32_t tbl_bar = msix_bir_off->v & ::pci::PCI_MSIX_BIR_MASK;
+    std::uint32_t pba_bar = msix_pba_off->v & ::pci::PCI_MSIX_BIR_MASK;
 
     tbl_as = ::pci::PCI_AS_BAR0 + tbl_bar;
     pba_as = ::pci::PCI_AS_BAR0 + pba_bar;
 
-    tbl.start = *msix_bir_off & ~::pci::PCI_MSIX_BIR_MASK;
-    pba.start = *msix_pba_off & ~::pci::PCI_MSIX_BIR_MASK;
+    tbl.start = msix_bir_off->v & ~::pci::PCI_MSIX_BIR_MASK;
+    pba.start = msix_pba_off->v & ~::pci::PCI_MSIX_BIR_MASK;
 
     tbl.end = tbl.start + num_vec * sizeof(msix_entry) - 1;
     pba.end = pba.start + ((num_vec + 31) / 32) * sizeof(std::uint32_t) - 1;
@@ -242,13 +313,19 @@ tlm::tlm_response_status cap_msix::write_pba(const pcie::details::range& addr, c
 
 enum cap_cpie_init_defaults : std::uint32_t {
     PCIE_FLAGS_INIT = ::pci::PCI_EXP_V3 | ::pci::PCI_EXP_TYPE_ENDPOINT,
-    PCIE_DEVCAP_INIT = ::pci::PCI_EXP_DEVCAP_MAX_PAYLOAD_512 | ::pci::PCI_EXP_DEVCAP_L0S_128NS | ::pci::PCI_EXP_DEVCAP_L1_UNLIMITED | ::pci::PCI_EXP_DEVCAP_RBE,
-    PCIE_DEVCAP2_INIT = ::pci::PCI_EXP_DEVCAP2_CTR_B | ::pci::PCI_EXP_DEVCAP2_CTDS | ::pci::PCI_EXP_DEVCAP2_LTR | ::pci::PCI_EXP_DEVCAP2_EXT_FMT,
-    PCIE_DEVCTL_INIT = ::pci::PCI_EXP_DEVCTL_RELAX | ::pci::PCI_EXP_DEVCTL_MAX_PAYLOAD_128 | ::pci::PCI_EXP_DEVCTL_NO_SNOOP | ::pci::PCI_EXP_DEVCTL_MAX_READ_512,
-    PCIE_LINKCAP_INIT = ::pci::PCI_EXP_LINKCAP_MLS_16G | ::pci::PCI_EXP_LINKCAP_MLW_X4 | ::pci::PCI_EXP_LINKCAP_ASPM_L1 | ::pci::PCI_EXP_LINKCAP_ASPM_OC,
-    PCIE_LINKCAP2_INIT = ::pci::PCI_EXP_LINKCAP2_SLS_2_5G | ::pci::PCI_EXP_LINKCAP2_SLS_5G | ::pci::PCI_EXP_LINKCAP2_SLS_8G | ::pci::PCI_EXP_LINKCAP2_SLS_16G,
+    PCIE_DEVCAP_INIT = ::pci::PCI_EXP_DEVCAP_MAX_PAYLOAD_512 | ::pci::PCI_EXP_DEVCAP_L0S_128NS | ::pci::PCI_EXP_DEVCAP_L1_UNLIMITED |
+                       ::pci::PCI_EXP_DEVCAP_RBE,
+    PCIE_DEVCAP2_INIT =
+        ::pci::PCI_EXP_DEVCAP2_CTR_B | ::pci::PCI_EXP_DEVCAP2_CTDS | ::pci::PCI_EXP_DEVCAP2_LTR | ::pci::PCI_EXP_DEVCAP2_EXT_FMT,
+    PCIE_DEVCTL_INIT = ::pci::PCI_EXP_DEVCTL_RELAX | ::pci::PCI_EXP_DEVCTL_MAX_PAYLOAD_128 | ::pci::PCI_EXP_DEVCTL_NO_SNOOP |
+                       ::pci::PCI_EXP_DEVCTL_MAX_READ_512,
+    PCIE_LINKCAP_INIT =
+        ::pci::PCI_EXP_LINKCAP_MLS_16G | ::pci::PCI_EXP_LINKCAP_MLW_X4 | ::pci::PCI_EXP_LINKCAP_ASPM_L1 | ::pci::PCI_EXP_LINKCAP_ASPM_OC,
+    PCIE_LINKCAP2_INIT = ::pci::PCI_EXP_LINKCAP2_SLS_2_5G | ::pci::PCI_EXP_LINKCAP2_SLS_5G | ::pci::PCI_EXP_LINKCAP2_SLS_8G |
+                         ::pci::PCI_EXP_LINKCAP2_SLS_16G,
     PCIE_LINKSTS_INIT = ::pci::PCI_EXP_LINKSTS_CLS_16G | ::pci::PCI_EXP_LINKSTS_NLW_X4,
-    PCIE_LINKSTS2_INIT = ::pci::PCI_EXP_LINKSTS2_EQC | ::pci::PCI_EXP_LINKSTS2_EP1S | ::pci::PCI_EXP_LINKSTS2_EP2S | ::pci::PCI_EXP_LINKSTS2_EP3S,
+    PCIE_LINKSTS2_INIT =
+        ::pci::PCI_EXP_LINKSTS2_EQC | ::pci::PCI_EXP_LINKSTS2_EP1S | ::pci::PCI_EXP_LINKSTS2_EP2S | ::pci::PCI_EXP_LINKSTS2_EP3S,
 };
 
 cap_pcie::cap_pcie(const std::string& nm)
@@ -275,7 +352,10 @@ cap_pcie::cap_pcie(const std::string& nm)
 , slot_cap2(new_cap_reg_ro<std::uint32_t>("slot_cap2", 0))
 , slot_ctl2(new_cap_reg_rw<std::uint16_t>("slot_ctl2", 0))
 , slot_sts2(new_cap_reg_rw<std::uint16_t>("slot_sts2", 0)) {
-    dev_sts->on_write([&](std::uint16_t val) -> void { *dev_sts &= ~(val & ::pci::PCI_EXP_DEVSTS_RW1C); });
+    dev_sts->r.set_write_cb([this](auto& reg, const std::uint16_t& val) {
+        reg &= ~(val & ::pci::PCI_EXP_DEVSTS_RW1C);
+        return true;
+    });
 }
 
 device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
@@ -283,24 +363,26 @@ device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 , ::pci::pci_target()
 , bar_out("bar_out", ::pci::PCI_NUM_BARS)
 , pcie("pcie", cfg.pcie)
-, pci_vendor_id(::pci::PCI_AS_CFG, "pci_vendor_id", 0x0, cfg.vendor_id)
-, pci_device_id(::pci::PCI_AS_CFG, "pci_device_id", 0x2, cfg.device_id)
-, pci_command(::pci::PCI_AS_CFG, "pci_command", 0x4, 0)
-, pci_status(::pci::PCI_AS_CFG, "pci_status", 0x6, pci_status_init(pcie))
-, pci_class(::pci::PCI_AS_CFG, "pci_class", 0x8, cfg.class_code)
-, pci_cache_line(::pci::PCI_AS_CFG, "pci_cache_line", 0xc, 0)
-, pci_latency_timer(::pci::PCI_AS_CFG, "pci_latency_timer", 0xd, 0)
-, pci_header_type(::pci::PCI_AS_CFG, "pci_header_type", 0xe, 0)
-, pci_bist(::pci::PCI_AS_CFG, "pci_bist", 0xf, 0)
-, pci_bars(::pci::PCI_AS_CFG, "pci_bars", 0x10, 0)
-, pci_subvendor_id(::pci::PCI_AS_CFG, "pci_subvendor_id", 0x2c, cfg.subvendor_id)
-, pci_subdevice_id(::pci::PCI_AS_CFG, "pci_subdevice_id", 0x2e, cfg.subsystem_id)
-, pci_cap_ptr(::pci::PCI_AS_CFG, "pci_cap_ptr", 0x34, 0)
-, pci_int_line(::pci::PCI_AS_CFG, "pci_int_line", 0x3c, 0)
-, pci_int_pin(::pci::PCI_AS_CFG, "pci_int_pin", 0x3d, cfg.int_pin)
-, pci_min_grant(::pci::PCI_AS_CFG, "pci_min_grant", 0x3e, ::pci::pci_get_min_grant(cfg))
-, pci_max_latency(::pci::PCI_AS_CFG, "pci_max_latency", 0x3f, ::pci::pci_get_max_lat(cfg))
-, pcie_xcap(::pci::PCI_AS_CFG, "pcie_xcap", 0x100, 0)
+, cfg_regs(
+      cfg, pcie, [this] { sync(); }, [this] { return is_big_endian(); })
+, pci_vendor_id(cfg_regs.pci_vendor_id)
+, pci_device_id(cfg_regs.pci_device_id)
+, pci_command(cfg_regs.pci_command)
+, pci_status(cfg_regs.pci_status)
+, pci_class(cfg_regs.pci_class)
+, pci_cache_line(cfg_regs.pci_cache_line)
+, pci_latency_timer(cfg_regs.pci_latency_timer)
+, pci_header_type(cfg_regs.pci_header_type)
+, pci_bist(cfg_regs.pci_bist)
+, pci_bars(cfg_regs.pci_bars)
+, pci_subvendor_id(cfg_regs.pci_subvendor_id)
+, pci_subdevice_id(cfg_regs.pci_subdevice_id)
+, pci_cap_ptr(cfg_regs.pci_cap_ptr)
+, pci_int_line(cfg_regs.pci_int_line)
+, pci_int_pin(cfg_regs.pci_int_pin)
+, pci_min_grant(cfg_regs.pci_min_grant)
+, pci_max_latency(cfg_regs.pci_max_latency)
+, pcie_xcap(cfg_regs.pcie_xcap)
 , curr_cap_ptr(0)
 , curr_cap_off(64)
 , m_bars()
@@ -310,64 +392,32 @@ device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 , m_msix(nullptr)
 , m_pcie(nullptr)
 , m_msi_notify("msi_notify")
-, m_msix_notify("msix_notify") {
+, m_msix_notify("msix_notify")
+, m_cfg_out("cfg_out") {
+    m_cfg_out.bind(cfg_regs.socket);
     for(int i = 0; i < ::pci::PCI_NUM_BARS; ++i)
         bar_out[i].register_invalidate_direct_mem_ptr(this, &device::invalidate_bar_dmi, i);
 
-    pci_vendor_id.allow_read_only();
-    pci_vendor_id.sync_never();
-
-    pci_device_id.allow_read_only();
-    pci_device_id.sync_never();
-
-    pci_command.allow_read_write();
-    pci_command.sync_always();
-    pci_command.on_write(&device::write_command);
-
-    pci_status.allow_read_write();
-    pci_status.sync_always();
-    pci_status.on_write(&device::write_status);
-
-    pci_class.allow_read_only();
-    pci_class.sync_never();
-
-    pci_cache_line.allow_read_write();
-    pci_cache_line.sync_never();
-
-    pci_latency_timer.allow_read_write();
-    pci_latency_timer.sync_never();
+    pci_command.r.set_write_cb([this](auto&, const auto& value) {
+        write_command(value);
+        return true;
+    });
+    pci_status.r.set_write_cb([this](auto&, const auto& value) {
+        write_status(value);
+        return true;
+    });
     if(pcie)
-        pci_latency_timer.ignore_write();
-
-    pci_header_type.allow_read_write();
-    pci_header_type.sync_never();
-    pci_header_type.ignore_write();
-
-    pci_bist.allow_read_write();
-    pci_bist.sync_always();
-
-    pci_bars.allow_read_write();
-    pci_bars.sync_always();
-    pci_bars.on_write(&device::write_bars);
-
-    pci_subvendor_id.allow_read_only();
-    pci_subvendor_id.sync_never();
-
-    pci_subdevice_id.allow_read_only();
-    pci_subdevice_id.sync_never();
-
-    pci_cap_ptr.allow_read_only();
-    pci_cap_ptr.sync_never();
-    pci_cap_ptr.on_read([&]() -> std::uint8_t { return (std::uint8_t)curr_cap_ptr; });
-
-    pci_int_line.allow_read_write();
-    pci_int_line.sync_always();
-
-    pci_int_pin.allow_read_only();
-    pci_int_pin.sync_always();
-
-    pcie_xcap.allow_read_only();
-    pcie_xcap.sync_never();
+        pci_latency_timer.r.set_write_cb([](auto&, const auto&) { return true; });
+    pci_header_type.r.set_write_cb([](auto&, const auto&) { return true; });
+    pci_cap_ptr.r.set_read_cb([this](const auto&, auto& value) {
+        value = static_cast<std::uint8_t>(curr_cap_ptr);
+        return true;
+    });
+    for(std::size_t i = 0; i < pci_bars.size(); ++i)
+        pci_bars[i].r.set_write_cb([this, i](auto&, const auto& value) {
+            write_bars(value, i);
+            return true;
+        });
 
     for(std::uint32_t i = 0; i < ::pci::PCI_NUM_BARS; i++) {
         m_bars[i].barno = i;
@@ -394,6 +444,7 @@ device::~device() {
 
 void device::reset() {
     pcie::details::component::reset();
+    cfg_regs.reset();
 
     for(auto& bar : m_bars) {
         bar.addr_lo = ::pci::PCI_BAR_UNMAPPED & ~(bar.size - 1);
@@ -462,7 +513,7 @@ void device::pci_interrupt(bool state, unsigned int vector) {
 
 void device::msi_interrupt(bool state, unsigned int vector) {
     SCC_PCIE_ERROR_ON(!m_msi, "not capable of sending MSIs");
-    if(!msi_enabled() || !(pci_command & PCI_COMMAND_MMIO))
+    if(!msi_enabled() || !(pci_command.v & PCI_COMMAND_MMIO))
         return;
 
     m_msi->set_pending(vector, state);
@@ -473,7 +524,7 @@ void device::msi_interrupt(bool state, unsigned int vector) {
 
 void device::msix_interrupt(bool state, unsigned int vector) {
     SCC_PCIE_ERROR_ON(!m_msix, "not capable of sending MSIXs");
-    if(!msix_enabled() || !(pci_command & PCI_COMMAND_MMIO))
+    if(!msix_enabled() || !(pci_command.v & PCI_COMMAND_MMIO))
         return;
 
     m_msix->set_pending(vector, state);
@@ -484,39 +535,32 @@ void device::msix_interrupt(bool state, unsigned int vector) {
 
 void device::pci_legacy_interrupt(bool state) {
     if(state)
-        pci_status |= PCI_STATUS_IRQ;
+        pci_status.v |= PCI_STATUS_IRQ;
     else
-        pci_status &= ~PCI_STATUS_IRQ;
+        pci_status.v &= ~PCI_STATUS_IRQ;
 
     update_irqs();
 }
 
-void device::pci_bypass_cfgro(bool enable) {
-    if(enable) {
-        if(is_bypassing_cfgro())
-            return; // already enabled
-
-        for(auto* reg : get_registers(::pci::PCI_AS_CFG)) {
-            if(reg->is_read_only()) {
-                reg->allow_read_write();
-                m_temp_rw_regs.push_back(reg);
-            }
-        }
-    } else {
-        for(auto* reg : m_temp_rw_regs)
-            reg->allow_read_only();
-        m_temp_rw_regs.clear();
-    }
-}
+void device::pci_bypass_cfgro(bool enable) { cfg_regs.bypass_cfgro(enable); }
 
 void device::pci_transport(const ::pci::pci_target_socket& sck, ::pci::pci_payload& pci) {
     tlm::tlm_generic_payload tx;
     tlm::tlm_command cmd = ::pci::pci_translate_command(pci.command);
     pcie::details::tx_setup(tx, cmd, pci.addr, &pci.data, pci.size);
     if(pci.space >= ::pci::PCI_AS_BAR0 && pci.space <= ::pci::PCI_AS_BAR5)
-        tx.set_dmi_allowed(m_bars[pci.space - ::pci::PCI_AS_BAR0].is_prefetch &&
-                           bar_out[pci.space - ::pci::PCI_AS_BAR0].size() != 0);
-    receive(tx, pci.debug ? pcie::details::SBI_DEBUG : pcie::details::SBI_NONE, pci.space);
+        tx.set_dmi_allowed(m_bars[pci.space - ::pci::PCI_AS_BAR0].is_prefetch && bar_out[pci.space - ::pci::PCI_AS_BAR0].size() != 0);
+    if(pci.space == ::pci::PCI_AS_CFG) {
+        if(pci.debug)
+            m_cfg_out->transport_dbg(tx);
+        else {
+            sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
+            m_cfg_out->b_transport(tx, delay);
+            if(delay != sc_core::SC_ZERO_TIME)
+                wait(delay);
+        }
+    } else
+        receive(tx, pci.debug ? pcie::details::SBI_DEBUG : pcie::details::SBI_NONE, pci.space);
     pci.response = ::pci::pci_translate_response(tx.get_response_status());
     pci.dmihint = tx.is_dmi_allowed();
 }
@@ -528,8 +572,8 @@ bool device::pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci
     const auto barno = tx.space - ::pci::PCI_AS_BAR0;
     const auto& bar = m_bars[barno];
     // Internal registers and MSI-X structures must not be bypassed by DMI.
-    if(!bar.is_prefetch || !bar.size || !bar_out[barno].size() || tx.addr >= bar.size ||
-       !get_registers(tx.space).empty() || (m_msix && (m_msix->tbl_as == tx.space || m_msix->pba_as == tx.space)))
+    if(!bar.is_prefetch || !bar.size || !bar_out[barno].size() || tx.addr >= bar.size || !get_registers(tx.space).empty() ||
+       (m_msix && (m_msix->tbl_as == tx.space || m_msix->pba_as == tx.space)))
         return false;
 
     tlm::tlm_generic_payload query;
@@ -550,7 +594,7 @@ void device::invalidate_bar_dmi(int barno, sc_dt::uint64 start, sc_dt::uint64 en
 }
 
 tlm::tlm_response_status device::transport_bar(tlm::tlm_command command, const pcie::details::range& addr, void* data,
-                                              const pcie::details::tlm_sbi& info, unsigned int as) {
+                                               const pcie::details::tlm_sbi& info, unsigned int as) {
     if(as < ::pci::PCI_AS_BAR0 || as > ::pci::PCI_AS_BAR5)
         return tlm::TLM_INCOMPLETE_RESPONSE;
     const auto barno = as - ::pci::PCI_AS_BAR0;
@@ -588,7 +632,8 @@ tlm::tlm_response_status device::read(const pcie::details::range& addr, void* da
     return pcie::details::component::read(addr, data, info, as);
 }
 
-tlm::tlm_response_status device::write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info, unsigned int as) {
+tlm::tlm_response_status device::write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info,
+                                       unsigned int as) {
     if(m_msix && m_msix->tbl_as == as && addr.overlaps(m_msix->tbl))
         return m_msix->write_tbl(addr, data);
     if(m_msix && m_msix->pba_as == as && addr.overlaps(m_msix->pba))
@@ -601,11 +646,11 @@ tlm::tlm_response_status device::write(const pcie::details::range& addr, const v
 
 void device::msi_send(unsigned int vector) {
     std::uint32_t vmask = m_msi->num_vectors() - 1;
-    std::uint32_t msi_data = (*m_msi->msi_data & ~vmask) | (vector & vmask);
-    std::uint64_t msi_addr = *m_msi->msi_addr;
+    std::uint32_t msi_data = (m_msi->msi_data->v & ~vmask) | (vector & vmask);
+    std::uint64_t msi_addr = m_msi->msi_addr->v;
 
     if(m_msi->is_64bit())
-        msi_addr |= (std::uint64_t)(std::uint32_t)*m_msi->msi_addr_hi << 32;
+        msi_addr |= (std::uint64_t)(std::uint32_t)m_msi->msi_addr_hi->v << 32;
 
     if(!pci_dma_write(msi_addr, sizeof(msi_data), &msi_data))
         SCCWARN(name()) << fmt::sprintf("DMA error while sending MSI%u", vector);
@@ -650,33 +695,34 @@ void device::write_bars(std::uint32_t val, std::size_t barno) {
     if(!m_bars[barno].is_implemented)
         return;
 
-    pci_bars[barno] = val;
+    pci_bars[barno].v = val;
     update_bars();
 }
 
 void device::write_command(std::uint16_t val) {
-    std::uint16_t mask = PCI_COMMAND_IO | PCI_COMMAND_MMIO | PCI_COMMAND_BUS_MASTER | PCI_COMMAND_PARITY | PCI_COMMAND_SERR | PCI_COMMAND_NO_IRQ;
+    std::uint16_t mask =
+        PCI_COMMAND_IO | PCI_COMMAND_MMIO | PCI_COMMAND_BUS_MASTER | PCI_COMMAND_PARITY | PCI_COMMAND_SERR | PCI_COMMAND_NO_IRQ;
 
     if(!pcie) {
         mask |= PCI_COMMAND_SPECIAL | PCI_COMMAND_INVALIDATE | PCI_COMMAND_PALETTE | PCI_COMMAND_WAIT | PCI_COMMAND_FAST_B2B;
     }
 
-    pci_command = val & mask;
+    pci_command.v = val & mask;
     update_irqs();
     update_bars();
 }
 
 void device::write_status(std::uint16_t val) {
-    std::uint16_t mask = PCI_STATUS_MASTER_PARITY_ERROR | PCI_STATUS_TX_TARGET_ABORT | PCI_STATUS_RX_TARGET_ABORT | PCI_STATUS_RX_MASTER_ABORT |
-               PCI_STATUS_TX_SYSTEM_ERROR | PCI_STATUS_PARITY_ERROR;
-    pci_status &= ~(val & mask);
+    std::uint16_t mask = PCI_STATUS_MASTER_PARITY_ERROR | PCI_STATUS_TX_TARGET_ABORT | PCI_STATUS_RX_TARGET_ABORT |
+                         PCI_STATUS_RX_MASTER_ABORT | PCI_STATUS_TX_SYSTEM_ERROR | PCI_STATUS_PARITY_ERROR;
+    pci_status.v &= ~(val & mask);
 }
 
 void device::write_pm_ctrl(std::uint32_t val) {
     std::uint32_t mask = ::pci::PCI_PM_CTRL_PSTATE_D3H;
     if(!(val & ::pci::PCI_PM_CTRL_PME))
         mask |= ::pci::PCI_PM_CTRL_PME_ENABLE;
-    *m_pm->pm_ctrl = (*m_pm->pm_ctrl & ~mask) | (val & mask);
+    m_pm->pm_ctrl->v = (m_pm->pm_ctrl->v & ~mask) | (val & mask);
 }
 
 void device::write_msi_ctrl(std::uint16_t val) {
@@ -692,13 +738,13 @@ void device::write_msi_ctrl(std::uint16_t val) {
     if(is_bypassing_cfgro())
         mask = 0xffff;
 
-    *m_msi->msi_control = (*m_msi->msi_control & ~mask) | (val & mask);
+    m_msi->msi_control->v = (m_msi->msi_control->v & ~mask) | (val & mask);
 }
 
-void device::write_msi_addr(std::uint32_t val) { *m_msi->msi_addr = val & ~0x3; }
+void device::write_msi_addr(std::uint32_t val) { m_msi->msi_addr->v = val & ~0x3; }
 
 void device::write_msi_mask(std::uint32_t val) {
-    *m_msi->msi_mask = val & ((1ull << m_msi->num_vectors()) - 1);
+    m_msi->msi_mask->v = val & ((1ull << m_msi->num_vectors()) - 1);
     m_msi_notify.notify(sc_core::SC_ZERO_TIME);
 }
 
@@ -707,7 +753,7 @@ void device::write_msix_ctrl(std::uint16_t val) {
     if(is_bypassing_cfgro())
         mask = 0xffffffffffffffff;
 
-    *m_msix->msix_control = (*m_msix->msix_control & ~mask) | (val & mask);
+    m_msix->msix_control->v = (m_msix->msix_control->v & ~mask) | (val & mask);
     m_msix_notify.notify(sc_core::SC_ZERO_TIME);
 }
 
@@ -717,20 +763,20 @@ void device::update_bars() {
         if(bar->size == 0)
             continue;
 
-        pci_bars[barno] &= bar->mask();
+        pci_bars[barno].v &= bar->mask();
         if(bar->is_io)
-            pci_bars[barno] |= ::pci::PCI_BAR_IO;
+            pci_bars[barno].v |= ::pci::PCI_BAR_IO;
         if(bar->is_64bit)
-            pci_bars[barno] |= ::pci::PCI_BAR_64;
+            pci_bars[barno].v |= ::pci::PCI_BAR_64;
         if(bar->is_prefetch)
-            pci_bars[barno] |= ::pci::PCI_BAR_PREFETCH;
+            pci_bars[barno].v |= ::pci::PCI_BAR_PREFETCH;
 
-        std::uint64_t addr = pci_bars[barno] & bar->mask();
+        std::uint64_t addr = pci_bars[barno].v & bar->mask();
         if(bar->is_64bit)
-            addr |= (std::uint64_t)pci_bars[barno + 1] << 32;
-        if(!(pci_command & PCI_COMMAND_IO) && bar->is_io)
+            addr |= (std::uint64_t)pci_bars[barno + 1].v << 32;
+        if(!(pci_command.v & PCI_COMMAND_IO) && bar->is_io)
             addr = ::pci::PCI_BAR_UNMAPPED;
-        if(!(pci_command & PCI_COMMAND_MMIO) && !bar->is_io)
+        if(!(pci_command.v & PCI_COMMAND_MMIO) && !bar->is_io)
             addr = ::pci::PCI_BAR_UNMAPPED;
 
         if(addr == bar->addr)
@@ -751,10 +797,10 @@ void device::update_bars() {
 
 void device::update_irqs() {
     ::pci::pci_irq irq = ::pci::PCI_IRQ_NONE;
-    bool suppressed = pci_command & PCI_COMMAND_NO_IRQ;
+    bool suppressed = pci_command.v & PCI_COMMAND_NO_IRQ;
 
-    if((pci_status & PCI_STATUS_IRQ) && !suppressed)
-        irq = (::pci::pci_irq)(std::uint8_t)pci_int_pin;
+    if((pci_status.v & PCI_STATUS_IRQ) && !suppressed)
+        irq = (::pci::pci_irq)(std::uint8_t)pci_int_pin.v;
 
     if(irq == m_irq)
         return;
