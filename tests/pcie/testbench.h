@@ -319,6 +319,7 @@ public:
         broker.set_preset_cci_value("pcie.other_device.endian", cci::cci_value("little"));
         broker.set_preset_cci_value("pcie.other_device.TEST_REG.reset_value", cci::cci_value(4321u));
         broker.set_preset_cci_value("pcie.other_device.CONFIG_ARRAY.reset_value", cci::cci_value(std::vector<std::uint32_t>{7, 8, 9}));
+        broker.set_preset_cci_value("pcie.other_device.pci_cache_line.reset_value", cci::cci_value(std::uint8_t{0x20}));
         return "pcie";
     }
 
@@ -482,7 +483,7 @@ public:
 
     void test_legacy_irqs() {
         for(std::size_t i = 0; i < irq_state.size(); ++i) {
-            pcie_device.pci_int_pin = static_cast<std::uint8_t>(::pci::PCI_IRQ_A + i);
+            pcie_device.pci_int_pin.v = static_cast<std::uint8_t>(::pci::PCI_IRQ_A + i);
             pcie_device.pci_raise_irq();
             for(std::size_t j = 0; j < irq_state.size(); ++j)
                 CHECK((irq_state[j]) == (i == j));
@@ -509,6 +510,64 @@ public:
         other_device.config_array.bank(1, 1) = 99;
         CHECK((other_device.config_array.bank(1, 1)) == (99u));
         CHECK((other_device.config_array.bank(0, 1)) == (8u));
+    }
+
+    void test_configuration_target() {
+        CHECK((&pcie_device.pci_command) == (&pcie_device.cfg_regs.pci_command));
+        auto preset = cci::cci_get_broker().get_param_handle("pcie.other_device.pci_cache_line.reset_value");
+        REQUIRE(preset.is_valid());
+        CHECK(preset.is_locked());
+        CHECK((other_device.pci_cache_line.v) == (0x20u));
+        other_device.pci_cache_line.v = 0x40;
+        pulse_reset();
+        CHECK((other_device.pci_cache_line.v) == (0x20u));
+
+        // One PCI read spans two resources in the target.
+        std::uint32_t value = 0;
+        pcie_read_cfg(0, 0, value);
+        CHECK((value) == (pcie_device.pci_vendor_id.v | (std::uint32_t(pcie_device.pci_device_id.v) << 16)));
+        CHECK((writew(mmio, MMAP_PCI_CFG_ADDR, std::uint16_t{1})) == (tlm::TLM_COMMAND_ERROR_RESPONSE));
+
+        // Partial writes retain untouched bytes and invoke the command callback.
+        pcie_device.pci_command.v = scc::pci::device::PCI_COMMAND_NO_IRQ;
+        pcie_write_cfg(0, 0x4, std::uint8_t{0xff});
+        CHECK((pcie_device.pci_command.v) ==
+              (scc::pci::device::PCI_COMMAND_NO_IRQ | scc::pci::device::PCI_COMMAND_IO |
+               scc::pci::device::PCI_COMMAND_MMIO | scc::pci::device::PCI_COMMAND_BUS_MASTER |
+               scc::pci::device::PCI_COMMAND_PARITY));
+
+        const auto class_code = pcie_device.pci_class.v;
+        pcie_device.set_big_endian();
+        pcie_read_cfg(0, 0x8, value);
+        CHECK((value) == (scc::pcie::details::bswap(class_code)));
+        std::uint8_t byte = 0;
+        pcie_read_cfg(0, 0x9, byte);
+        CHECK((byte) == ((class_code >> 16) & 0xff));
+        pcie_device.set_little_endian();
+
+        // Debug access bypasses protection and supports partial writes without side effects.
+        pcie_device.pci_command.r.enable_side_effect = false;
+        pcie_device.pci_command.v = 0x1234;
+        std::uint8_t data = 0xab;
+        tlm::tlm_generic_payload debug;
+        scc::pcie::details::tx_setup(debug, tlm::TLM_WRITE_COMMAND, MMAP_PCI_CFG_ADDR + 5, &data, 1);
+        CHECK((mmio->transport_dbg(debug)) == (1u));
+        CHECK((pcie_device.pci_command.v) == (0xab34u));
+        pcie_device.pci_command.r.enable_side_effect = true;
+
+        const auto vendor_id = pcie_device.pci_vendor_id.v;
+        scc::pcie::details::tx_setup(debug, tlm::TLM_WRITE_COMMAND, MMAP_PCI_CFG_ADDR, &data, 1);
+        CHECK((mmio->transport_dbg(debug)) == (1u));
+        CHECK((pcie_device.pci_vendor_id.v) == ((vendor_id & 0xff00u) | data));
+        pcie_device.cfg_regs.reset();
+        CHECK((pcie_device.pci_vendor_id.v) == (vendor_id));
+
+        pcie_device.pci_cache_line.r.set_write_cb([](auto&, const auto&) { return false; });
+        CHECK((writew(mmio, MMAP_PCI_CFG_ADDR + 0xc, std::uint8_t{1})) == (tlm::TLM_COMMAND_ERROR_RESPONSE));
+        pcie_device.pci_cache_line.r.set_write_cb([](auto& reg, const auto& data) {
+            reg = data;
+            return true;
+        });
     }
 
     void test_reset() {

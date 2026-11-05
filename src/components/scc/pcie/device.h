@@ -15,6 +15,11 @@
 #include "scc/pcie/details/component.h"
 #include "scc/pcie/details/range.h"
 #include "scc/pcie/details/types.h"
+#include <array>
+#include <cstring>
+#include <memory>
+#include <scc/register.h>
+#include <scc/tlm_target.h>
 #include <scc/utilities.h>
 #include <systemc>
 #include <tlm>
@@ -31,48 +36,52 @@ class device;
 
 struct capability {
     const std::string name;
-    std::vector<pcie::details::reg_base*> registers;
+    std::vector<scc::resource_access_if*> registers;
     device* dev;
 
-    pcie::details::reg<std::uint8_t>* cap_id;
-    pcie::details::reg<std::uint8_t>* nxt_ptr;
+    scc::sc_register_w_storage<std::uint8_t>* cap_id;
+    scc::sc_register_w_storage<std::uint8_t>* nxt_ptr;
 
     capability(const std::string& nm, ::pci::pci_cap_id cap_id);
     virtual ~capability();
 
-    template <typename T> pcie::details::reg<T>* new_cap_reg(const std::string& nm, T v, ::pci::pci_access rw);
+    template <typename T> scc::sc_register_w_storage<T>* new_cap_reg(const std::string& nm, T v, ::pci::pci_access rw);
 
-    template <typename T> pcie::details::reg<T>* new_cap_reg_ro(const std::string& nm, T val) { return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ); }
+    template <typename T> scc::sc_register_w_storage<T>* new_cap_reg_ro(const std::string& nm, T val) {
+        return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ);
+    }
 
-    template <typename T> pcie::details::reg<T>* new_cap_reg_rw(const std::string& nm, T val) { return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ_WRITE); }
+    template <typename T> scc::sc_register_w_storage<T>* new_cap_reg_rw(const std::string& nm, T val) {
+        return new_cap_reg<T>(nm, val, ::pci::PCI_ACCESS_READ_WRITE);
+    }
 };
 
 struct cap_pm : capability {
-    pcie::details::reg<std::uint16_t>* pm_caps;
-    pcie::details::reg<std::uint32_t>* pm_ctrl;
+    scc::sc_register_w_storage<std::uint16_t>* pm_caps;
+    scc::sc_register_w_storage<std::uint32_t>* pm_ctrl;
 
     cap_pm(const std::string& nm, std::uint16_t caps);
     virtual ~cap_pm() = default;
 };
 
 struct cap_msi : capability {
-    pcie::details::reg<std::uint16_t>* msi_control;
-    pcie::details::reg<std::uint32_t>* msi_addr;
-    pcie::details::reg<std::uint32_t>* msi_addr_hi;
-    pcie::details::reg<std::uint16_t>* msi_data;
-    pcie::details::reg<std::uint32_t>* msi_mask;
-    pcie::details::reg<std::uint32_t>* msi_pending;
+    scc::sc_register_w_storage<std::uint16_t>* msi_control;
+    scc::sc_register_w_storage<std::uint32_t>* msi_addr;
+    scc::sc_register_w_storage<std::uint32_t>* msi_addr_hi;
+    scc::sc_register_w_storage<std::uint16_t>* msi_data;
+    scc::sc_register_w_storage<std::uint32_t>* msi_mask;
+    scc::sc_register_w_storage<std::uint32_t>* msi_pending;
 
-    std::size_t max_vectors() const { return 1ull << ((*msi_control >> 1) & 7); }
-    std::size_t num_vectors() const { return 1ull << ((*msi_control >> 4) & 7); }
+    std::size_t max_vectors() const { return 1ull << ((msi_control->v >> 1) & 7); }
+    std::size_t num_vectors() const { return 1ull << ((msi_control->v >> 4) & 7); }
 
-    bool is_enabled() const { return *msi_control & ::pci::PCI_MSI_ENABLE; }
-    bool is_64bit() const { return *msi_control & ::pci::PCI_MSI_64BIT; }
-    bool is_vector() const { return *msi_control & ::pci::PCI_MSI_VECTOR; }
+    bool is_enabled() const { return msi_control->v & ::pci::PCI_MSI_ENABLE; }
+    bool is_64bit() const { return msi_control->v & ::pci::PCI_MSI_64BIT; }
+    bool is_vector() const { return msi_control->v & ::pci::PCI_MSI_VECTOR; }
 
-    bool is_masked(unsigned int vector) const { return msi_mask ? (*msi_mask >> vector) & 1u : false; }
+    bool is_masked(unsigned int vector) const { return msi_mask ? (msi_mask->v >> vector) & 1u : false; }
 
-    bool is_pending(unsigned int vector) const { return msi_pending ? (*msi_pending >> vector) & 1u : false; }
+    bool is_pending(unsigned int vector) const { return msi_pending ? (msi_pending->v >> vector) & 1u : false; }
 
     void set_pending(unsigned int vector, bool set = true);
 
@@ -99,14 +108,14 @@ struct cap_msix : capability {
 
     std::uint32_t* msix_pba;
 
-    pcie::details::reg<std::uint16_t>* msix_control;
-    pcie::details::reg<std::uint32_t>* msix_bir_off;
-    pcie::details::reg<std::uint32_t>* msix_pba_off;
+    scc::sc_register_w_storage<std::uint16_t>* msix_control;
+    scc::sc_register_w_storage<std::uint32_t>* msix_bir_off;
+    scc::sc_register_w_storage<std::uint32_t>* msix_pba_off;
 
-    bool is_enabled() const { return *msix_control & ::pci::PCI_MSIX_ENABLE; }
+    bool is_enabled() const { return msix_control->v & ::pci::PCI_MSIX_ENABLE; }
 
     bool is_masked(unsigned int vector) const {
-        return (*msix_control & ::pci::PCI_MSIX_ALL_MASKED) || (msix_table[vector].ctrl & ::pci::PCI_MSIX_MASKED);
+        return (msix_control->v & ::pci::PCI_MSIX_ALL_MASKED) || (msix_table[vector].ctrl & ::pci::PCI_MSIX_MASKED);
     }
 
     bool is_pending(unsigned int vector) const { return (msix_pba[vector / 32] >> (vector % 32)) & 1; }
@@ -127,38 +136,102 @@ struct cap_msix : capability {
 };
 
 struct cap_pcie : capability {
-    pcie::details::reg<std::uint16_t>* flags;
+    scc::sc_register_w_storage<std::uint16_t>* flags;
 
-    pcie::details::reg<std::uint32_t>* dev_cap;
-    pcie::details::reg<std::uint16_t>* dev_ctl;
-    pcie::details::reg<std::uint16_t>* dev_sts;
+    scc::sc_register_w_storage<std::uint32_t>* dev_cap;
+    scc::sc_register_w_storage<std::uint16_t>* dev_ctl;
+    scc::sc_register_w_storage<std::uint16_t>* dev_sts;
 
-    pcie::details::reg<std::uint32_t>* link_cap;
-    pcie::details::reg<std::uint16_t>* link_ctl;
-    pcie::details::reg<std::uint16_t>* link_sts;
+    scc::sc_register_w_storage<std::uint32_t>* link_cap;
+    scc::sc_register_w_storage<std::uint16_t>* link_ctl;
+    scc::sc_register_w_storage<std::uint16_t>* link_sts;
 
-    pcie::details::reg<std::uint32_t>* slot_cap;
-    pcie::details::reg<std::uint16_t>* slot_ctl;
-    pcie::details::reg<std::uint16_t>* slot_sts;
+    scc::sc_register_w_storage<std::uint32_t>* slot_cap;
+    scc::sc_register_w_storage<std::uint16_t>* slot_ctl;
+    scc::sc_register_w_storage<std::uint16_t>* slot_sts;
 
-    pcie::details::reg<std::uint16_t>* root_cap;
-    pcie::details::reg<std::uint16_t>* root_ctl;
-    pcie::details::reg<std::uint32_t>* root_sts;
+    scc::sc_register_w_storage<std::uint16_t>* root_cap;
+    scc::sc_register_w_storage<std::uint16_t>* root_ctl;
+    scc::sc_register_w_storage<std::uint32_t>* root_sts;
 
-    pcie::details::reg<std::uint32_t>* dev_cap2;
-    pcie::details::reg<std::uint16_t>* dev_ctl2;
-    pcie::details::reg<std::uint16_t>* dev_sts2;
+    scc::sc_register_w_storage<std::uint32_t>* dev_cap2;
+    scc::sc_register_w_storage<std::uint16_t>* dev_ctl2;
+    scc::sc_register_w_storage<std::uint16_t>* dev_sts2;
 
-    pcie::details::reg<std::uint32_t>* link_cap2;
-    pcie::details::reg<std::uint16_t>* link_ctl2;
-    pcie::details::reg<std::uint16_t>* link_sts2;
+    scc::sc_register_w_storage<std::uint32_t>* link_cap2;
+    scc::sc_register_w_storage<std::uint16_t>* link_ctl2;
+    scc::sc_register_w_storage<std::uint16_t>* link_sts2;
 
-    pcie::details::reg<std::uint32_t>* slot_cap2;
-    pcie::details::reg<std::uint16_t>* slot_ctl2;
-    pcie::details::reg<std::uint16_t>* slot_sts2;
+    scc::sc_register_w_storage<std::uint32_t>* slot_cap2;
+    scc::sc_register_w_storage<std::uint16_t>* slot_ctl2;
+    scc::sc_register_w_storage<std::uint16_t>* slot_sts2;
 
     cap_pcie(const std::string& nm);
     virtual ~cap_pcie() = default;
+};
+
+/** Configuration-space register bank dispatched through the SCC TLM target. */
+class configuration_registers : public scc::tlm_target<64>, public scc::resetable {
+    struct entry {
+        scc::resource_access_if* reg;
+        std::uint64_t offset;
+        ::pci::pci_access access;
+        bool sync;
+        std::function<void(std::uint8_t*)> peek;
+    };
+    sc_core::sc_time m_clock = sc_core::SC_ZERO_TIME;
+    cci::cci_param<std::vector<std::uint32_t>> m_bar_reset_value;
+    std::vector<std::shared_ptr<void>> m_cap_registers;
+    std::function<void()> m_sync;
+    std::function<bool()> m_big_endian;
+    bool m_bypass_cfgro = false;
+
+public:
+    scc::sc_register_w_storage<std::uint16_t> pci_vendor_id;
+    scc::sc_register_w_storage<std::uint16_t> pci_device_id;
+    scc::sc_register_w_storage<std::uint16_t> pci_command;
+    scc::sc_register_w_storage<std::uint16_t> pci_status;
+    scc::sc_register_w_storage<std::uint32_t> pci_class;
+    scc::sc_register_w_storage<std::uint8_t> pci_cache_line;
+    scc::sc_register_w_storage<std::uint8_t> pci_latency_timer;
+    scc::sc_register_w_storage<std::uint8_t> pci_header_type;
+    scc::sc_register_w_storage<std::uint8_t> pci_bist;
+    std::array<scc::sc_register_w_storage<std::uint32_t>, ::pci::PCI_NUM_BARS> pci_bars;
+    scc::sc_register_w_storage<std::uint16_t> pci_subvendor_id;
+    scc::sc_register_w_storage<std::uint16_t> pci_subdevice_id;
+    scc::sc_register_w_storage<std::uint8_t> pci_cap_ptr;
+    scc::sc_register_w_storage<std::uint8_t> pci_int_line;
+    scc::sc_register_w_storage<std::uint8_t> pci_int_pin;
+    scc::sc_register_w_storage<std::uint8_t> pci_min_grant;
+    scc::sc_register_w_storage<std::uint8_t> pci_max_latency;
+    scc::sc_register_w_storage<std::uint32_t> pcie_xcap;
+
+    configuration_registers(const ::pci::pci_config& config, bool pcie, std::function<void()> sync, std::function<bool()> big_endian);
+
+    template <typename DATATYPE> void map(scc::sc_register_w_storage<DATATYPE>& reg, std::uint64_t offset, ::pci::pci_access access, bool sync) {
+        addResource(reg.r, offset);
+        reg.r.enable_side_effect = false;
+        if((access&::pci::PCI_ACCESS_READ) == 0)
+            reg.r.set_read_cb([](scc::sc_register<DATATYPE> const&, DATATYPE &, sc_core::sc_time &){return false;});
+        if((access&::pci::PCI_ACCESS_WRITE) == 0)
+            reg.r.set_write_cb([](scc::sc_register<DATATYPE>&, DATATYPE const &, sc_core::sc_time &){return false;});
+    }
+
+    template <typename T>
+    scc::sc_register_w_storage<T>* new_register(const std::string& name, T value, std::uint64_t offset, ::pci::pci_access access) {
+        auto reg = std::make_shared<scc::sc_register_w_storage<T>>(name.c_str(), value, *this);
+        auto* result = reg.get();
+        map(*result, offset, access, pcie::details::is_write_allowed(access));
+        m_cap_registers.push_back(std::move(reg));
+        return result;
+    }
+
+    void reset() {
+        reset_start();
+        reset_stop();
+    }
+    void bypass_cfgro(bool enable) { m_bypass_cfgro = enable; }
+    bool is_bypassing_cfgro() const { return m_bypass_cfgro; }
 };
 
 /**
@@ -235,24 +308,25 @@ public:
      * Register reset values originate from the constructor configuration and
      * may be overridden with CCI presets before construction.
      * @{ */
-    pcie::details::reg<std::uint16_t> pci_vendor_id;
-    pcie::details::reg<std::uint16_t> pci_device_id;
-    pcie::details::reg<std::uint16_t> pci_command;
-    pcie::details::reg<std::uint16_t> pci_status;
-    pcie::details::reg<std::uint32_t> pci_class;
-    pcie::details::reg<std::uint8_t> pci_cache_line;
-    pcie::details::reg<std::uint8_t> pci_latency_timer;
-    pcie::details::reg<std::uint8_t> pci_header_type;
-    pcie::details::reg<std::uint8_t> pci_bist;
-    pcie::details::reg<std::uint32_t, ::pci::PCI_NUM_BARS> pci_bars;
-    pcie::details::reg<std::uint16_t> pci_subvendor_id;
-    pcie::details::reg<std::uint16_t> pci_subdevice_id;
-    pcie::details::reg<std::uint8_t> pci_cap_ptr;
-    pcie::details::reg<std::uint8_t> pci_int_line;
-    pcie::details::reg<std::uint8_t> pci_int_pin;
-    pcie::details::reg<std::uint8_t> pci_min_grant;
-    pcie::details::reg<std::uint8_t> pci_max_latency;
-    pcie::details::reg<std::uint32_t> pcie_xcap;
+    configuration_registers cfg_regs;
+    scc::sc_register_w_storage<std::uint16_t>& pci_vendor_id;
+    scc::sc_register_w_storage<std::uint16_t>& pci_device_id;
+    scc::sc_register_w_storage<std::uint16_t>& pci_command;
+    scc::sc_register_w_storage<std::uint16_t>& pci_status;
+    scc::sc_register_w_storage<std::uint32_t>& pci_class;
+    scc::sc_register_w_storage<std::uint8_t>& pci_cache_line;
+    scc::sc_register_w_storage<std::uint8_t>& pci_latency_timer;
+    scc::sc_register_w_storage<std::uint8_t>& pci_header_type;
+    scc::sc_register_w_storage<std::uint8_t>& pci_bist;
+    std::array<scc::sc_register_w_storage<std::uint32_t>, ::pci::PCI_NUM_BARS>& pci_bars;
+    scc::sc_register_w_storage<std::uint16_t>& pci_subvendor_id;
+    scc::sc_register_w_storage<std::uint16_t>& pci_subdevice_id;
+    scc::sc_register_w_storage<std::uint8_t>& pci_cap_ptr;
+    scc::sc_register_w_storage<std::uint8_t>& pci_int_line;
+    scc::sc_register_w_storage<std::uint8_t>& pci_int_pin;
+    scc::sc_register_w_storage<std::uint8_t>& pci_min_grant;
+    scc::sc_register_w_storage<std::uint8_t>& pci_max_latency;
+    scc::sc_register_w_storage<std::uint32_t>& pcie_xcap;
     /** @} */
 
     //! Configuration offset of the most recently declared capability.
@@ -338,10 +412,10 @@ protected:
     cap_pcie* m_pcie;
     sc_core::sc_event m_msi_notify;
     sc_core::sc_event m_msix_notify;
-    std::vector<pcie::details::reg_base*> m_temp_rw_regs;
+    tlm_utils::simple_initiator_socket<device, 64> m_cfg_out;
 
     //! Return whether read-only configuration registers are temporarily writable.
-    bool is_bypassing_cfgro() const { return !m_temp_rw_regs.empty(); }
+    bool is_bypassing_cfgro() const { return cfg_regs.is_bypassing_cfgro(); }
     //! Temporarily enable writes to read-only configuration registers, or restore protection.
     void pci_bypass_cfgro(bool enable);
 
@@ -354,14 +428,16 @@ protected:
 
     //! Forward a BAR-relative transaction, consuming annotated delay for PCI.
     tlm::tlm_response_status transport_bar(tlm::tlm_command command, const pcie::details::range& addr, void* data,
-                                         const pcie::details::tlm_sbi& info, unsigned int as);
+                                           const pcie::details::tlm_sbi& info, unsigned int as);
     //! Relay downstream invalidations to all connected PCI hosts.
     void invalidate_bar_dmi(int barno, sc_dt::uint64 start, sc_dt::uint64 end);
 
     //! Handle MSI-X structures before forwarding to the BAR target.
-    tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+    tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info,
+                                  unsigned int as) override;
     //! Handle MSI-X structures before forwarding to the BAR target.
-    tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info, unsigned int as) override;
+    tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info,
+                                   unsigned int as) override;
 
     void msi_send(unsigned int vector);
     void msi_process();
@@ -386,17 +462,12 @@ protected:
     void update_irqs();
 };
 
-template <typename T> pcie::details::reg<T>* capability::new_cap_reg(const std::string& regnm, T val, ::pci::pci_access rw) {
+template <typename T> scc::sc_register_w_storage<T>* capability::new_cap_reg(const std::string& regnm, T val, ::pci::pci_access rw) {
     auto guard = scc::get_hierarchy_scope(dev);
     std::string nm = fmt::sprintf("%s_%s", name.c_str(), regnm.c_str());
-    pcie::details::reg<T>* r = new pcie::details::reg<T>(::pci::PCI_AS_CFG, nm, dev->curr_cap_off, val);
-    if(pcie::details::is_write_allowed(rw))
-        r->sync_always();
-    else
-        r->sync_never();
-    r->set_access(rw);
-    registers.push_back(r);
-    dev->curr_cap_off += r->get_cell_size();
+    auto* r = dev->cfg_regs.new_register<T>(nm, val, dev->curr_cap_off, rw);
+    registers.push_back(&r->r);
+    dev->curr_cap_off += r->r.size();
     if(dev->curr_cap_off > 0x100)
         SCC_PCIE_ERROR("out of PCI config space memory");
     return r;

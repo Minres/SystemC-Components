@@ -59,3 +59,8 @@ TEST_CASE("BARs and MSI/MSI-X delivery", "[pcie][interrupt][bar]") {
     dut.run_case([&dut] { dut.test_general(); });
 }
 
+
+TEST_CASE("SCC configuration target", "[pcie][configuration][cci]") {
+    auto& dut = factory::get<pcie_test>();
+    dut.run_case([&dut] { dut.test_configuration_target(); });
+}
