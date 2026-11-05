@@ -36,6 +36,7 @@
 #include <functional>
 #include <limits>
 #include <sstream>
+#include <type_traits>
 
 namespace scc {
 
@@ -352,6 +353,18 @@ private:
 } // namespace impl
 //! import the implementation into the scc namespace
 template <typename DATATYPE> using sc_register = impl::sc_register<typename impl::helper<DATATYPE>::Type>;
+
+template <typename DATATYPE> struct sc_register_w_storage {
+    static_assert(std::is_default_constructible<DATATYPE>::value, "DATATYPE must be default constructible");
+
+    DATATYPE v;
+    sc_register<DATATYPE> r{v};
+
+    sc_register_w_storage(sc_core::sc_module_name nm, const DATATYPE reset_val, resetable& owner,
+                          DATATYPE rdmask = impl::get_max_uval<DATATYPE>(), DATATYPE wrmask = impl::get_max_uval<DATATYPE>())
+    : v(reset_val), r(nm, reset_val, owner, rdmask, wrmask) {}
+};
+
 /**
  * an indexed register aka a register file of a certain type
  */
