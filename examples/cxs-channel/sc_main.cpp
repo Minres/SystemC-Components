@@ -1,6 +1,6 @@
 
 #define SC_INCLUDE_FX
-#include <interfaces/cxs/cxs_tlm.h>
+#include <cxs/cxs_tlm.h>
 #include <scc/cci_util.h>
 #include <scc/configurer.h>
 #include <scc/observer.h>
@@ -38,8 +38,11 @@ struct testbench : public sc_core::sc_module,
         tsck(*this);
         isck(tx.tsck);
         tx.clk_i(clk);
+        tx.rst_i(rst);
         tx.isck(cxs_chan.tsck);
         cxs_chan.isck(rx.tsck);
+        cxs_chan.tx_clk_i(clk);
+        cxs_chan.rx_clk_i(clk);
         rx.clk_i(clk);
         rx.rst_i(rst);
         rx.isck(tsck);

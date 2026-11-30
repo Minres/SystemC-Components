@@ -782,7 +782,7 @@ void configurer::set_value_from_str(const std::string& hier_name, const std::str
     char* end_str;
     errno = 0;
     auto ull = std::strtoull(int_str.c_str(), &end_str, int_base);
-    if((!errno && end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
+    if(!errno && (end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
         if(sign < 0) {
             if(ull <= static_cast<unsigned long long>(std::numeric_limits<int64_t>::max())) {
                 int64_t ll = sign * ull;
