@@ -19,6 +19,7 @@
 
 #include "nb_arbiter.h"
 #include "nb_decoder.h"
+#include "nb_pipe.h"
 #include "types.h"
 #include <memory>
 #include <scc/router_types.h>
@@ -35,6 +36,8 @@ template <typename TYPES = tlm::tlm_base_protocol_types> struct nb_router {
 
     sc_core::sc_vector<nb_decoder<TYPES>> decoder{"decoder"};
     sc_core::sc_vector<nb_arbiter<TYPES>> arbiter{"arbiter"};
+    sc_core::sc_vector<nb_pipe<TYPES>> pipe{"pipe"};
+
     nb_router() = default;
 
     void set_clock_if(sc_core::sc_signal_in_if<sc_core::sc_time>* clk_if) {
@@ -60,6 +63,11 @@ std::unique_ptr<nb_router<TYPES>> create(unsigned bus_width, unsigned igress_cnt
                                          std::vector<range_entry> const& tranges);
 }
 namespace crossbar {
+template <typename TYPES = tlm::tlm_base_protocol_types>
+std::unique_ptr<nb_router<TYPES>> create(unsigned bus_width, unsigned igress_cnt, unsigned egress_cnt, util::range_lut<unsigned> const&,
+                                         std::vector<range_entry> const& tranges);
+}
+namespace xbar_lat {
 template <typename TYPES = tlm::tlm_base_protocol_types>
 std::unique_ptr<nb_router<TYPES>> create(unsigned bus_width, unsigned igress_cnt, unsigned egress_cnt, util::range_lut<unsigned> const&,
                                          std::vector<range_entry> const& tranges);

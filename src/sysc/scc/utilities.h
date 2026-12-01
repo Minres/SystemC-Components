@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2016, 2018 MINRES Technologies GmbH
+ * Copyright 2016, 2026 MINRES Technologies GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,8 +19,10 @@
 
 #include <array>
 #include <cctype>
+#include <cstdlib>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 
 #if defined(__GNUG__)
 // pragmas to disable the deprecated warnings for SystemC headers
@@ -317,6 +319,51 @@ template <typename T> inline void set_value(sc_core::sc_attribute<T>& a, T&& val
 template <typename T> inline T get_value(cci::cci_param_typed<T>& a) { return a.get_value(); }
 
 template <typename T> inline void set_value(cci::cci_param_typed<T>& a, T&& value) { a.set_value(value); }
+
+template <typename T> T* get_parent(const sc_core::sc_object& object) {
+    for(auto* parent = object.get_parent_object(); parent; parent = parent->get_parent_object())
+        if(auto* host = dynamic_cast<T*>(parent))
+            return host;
+    return nullptr;
+}
+
+#if IEEE_1666_SYSTEMC < 202301L // SystemC 3.0.0
+class hierarchy_guard {
+    sc_core::sc_module* m_owner;
+
+public:
+    explicit hierarchy_guard(const sc_core::sc_object& object)
+    : m_owner(const_cast<sc_core::sc_module*>(dynamic_cast<const sc_core::sc_module*>(&object))) {
+        if(!m_owner)
+            m_owner = scc::get_parent<sc_core::sc_module>(object);
+        if(!m_owner) {
+            SC_REPORT_FATAL("scc::hierarchy_guard", "object has no enclosing SystemC module");
+            std::abort();
+        }
+        m_owner->simcontext()->hierarchy_push(m_owner);
+    }
+    ~hierarchy_guard() { m_owner->simcontext()->hierarchy_pop(); }
+};
+
+inline hierarchy_guard get_hierarchy_scope(sc_core::sc_object* obj) {
+    if(!obj)
+        throw std::runtime_error("unable to create a hierarchy scope");
+    return hierarchy_guard(*obj);
+}
+
+#else
+// Form the member pointer where the protected scope method is accessible.
+// It retains its sc_object member type and can be invoked on the actual object.
+struct hierarchy_scope_access : sc_core::sc_object {
+    static auto get(sc_core::sc_object* obj) { return (obj->*&hierarchy_scope_access::get_hierarchy_scope)(); }
+};
+inline auto get_hierarchy_scope(sc_core::sc_object* obj) {
+    if(!obj)
+        throw std::runtime_error("unable to create a hierarchy scope");
+    return hierarchy_scope_access::get(obj);
+}
+#endif
+
 } // namespace scc
 /** @} */ // end of scc-sysc
 

@@ -18,6 +18,7 @@
 #define _SYSC_MS_ROUTER_H_
 
 #include "at_router/nb_router.h"
+#include "cci/cfg/cci_param_typed.h"
 #include "router_types.h"
 #include <cstring>
 #include <fmt/format.h>
@@ -112,6 +113,8 @@ struct nu_router : sc_core::sc_module {
     std::vector<clocked_target_socket> targets;
     //! \brief  the array of initiator sockets
     std::vector<clocked_initiator_socket> initiators;
+    //! \brief enables LWTR recording for target sockets; disabled by default.
+    cci::cci_param<bool> en_tracing{"en_tracing", false};
     /**
      * @fn  ms_router(const sc_core::sc_module_name&, unsigned=1, unsigned=1)
      * @brief constructs a ms_router
@@ -178,6 +181,7 @@ struct nu_router : sc_core::sc_module {
      */
     template <unsigned BUSWIDTH> tlm::tlm_initiator_socket<BUSWIDTH>& initiator_socket(size_t idx) {
         if(std::holds_alternative<std::monostate>(initiators[idx].sckt)) {
+            auto guard = get_hierarchy_scope();
             std::ostringstream os;
             os << "tsckt_" << idx;
             auto& sckt = initiators[idx].sckt.template emplace<tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<BUSWIDTH>>>(
@@ -422,6 +426,7 @@ struct nu_router : sc_core::sc_module {
 
 protected:
     template <typename SOCKET_TYPE> void initialize_target_socket(size_t idx, const char* name) {
+        auto guard = get_hierarchy_scope();
         auto& sckt = targets[idx].sckt.template emplace<SOCKET_TYPE>(name);
         sckt.register_b_transport(
             [this, idx](tlm::tlm_generic_payload& trans, sc_core::sc_time& delay) -> void { this->b_transport(idx, trans, delay); });
@@ -431,8 +436,6 @@ protected:
         sckt.register_transport_dbg([this, idx](tlm::tlm_generic_payload& trans) -> unsigned { return this->transport_dbg(idx, trans); });
     }
 
-    //! Select LWTR recording for new target sockets; disabled by default.
-    bool en_tracing{false};
     util::range_lut<unsigned> addr_decoder;
     std::vector<uint64_t> ibases;
     std::vector<range_entry> tranges;
