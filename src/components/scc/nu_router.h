@@ -181,7 +181,7 @@ struct nu_router : sc_core::sc_module {
      */
     template <unsigned BUSWIDTH> tlm::tlm_initiator_socket<BUSWIDTH>& initiator_socket(size_t idx) {
         if(std::holds_alternative<std::monostate>(initiators[idx].sckt)) {
-            auto guard = get_hierarchy_scope();
+            auto guard = scc::get_hierarchy_scope(this);
             std::ostringstream os;
             os << "tsckt_" << idx;
             auto& sckt = initiators[idx].sckt.template emplace<tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<BUSWIDTH>>>(
@@ -426,7 +426,7 @@ struct nu_router : sc_core::sc_module {
 
 protected:
     template <typename SOCKET_TYPE> void initialize_target_socket(size_t idx, const char* name) {
-        auto guard = get_hierarchy_scope();
+        auto guard = scc::get_hierarchy_scope(this);
         auto& sckt = targets[idx].sckt.template emplace<SOCKET_TYPE>(name);
         sckt.register_b_transport(
             [this, idx](tlm::tlm_generic_payload& trans, sc_core::sc_time& delay) -> void { this->b_transport(idx, trans, delay); });
