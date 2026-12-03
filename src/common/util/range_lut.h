@@ -20,7 +20,8 @@
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
-#include <map>
+// #include <map>
+#include <nonstd/flat_map.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -106,7 +107,7 @@ public:
     //! the null entry
     const T null_entry;
 
-    using const_iterator = typename std::map<uint64_t, lut_entry>::const_iterator;
+    using const_iterator = typename nonstd::flat_map<uint64_t, lut_entry>::const_iterator;
 
     const_iterator begin() const { return m_lut.begin(); }
 
@@ -116,7 +117,7 @@ public:
 
 protected:
     // Loki::AssocVector<uint64_t, lut_entry> m_lut;
-    std::map<uint64_t, lut_entry> m_lut{};
+    nonstd::flat_map<uint64_t, lut_entry> m_lut{};
     size_t m_size{0};
 };
 

@@ -569,8 +569,7 @@ public:
 #if __cplusplus >= 201703L
     [[nodiscard]]
 #endif
-    bool
-    empty() const noexcept {
+    bool empty() const noexcept {
         return c_.keys.empty();
     }
     size_type size() const noexcept { return c_.keys.size(); }
@@ -643,7 +642,7 @@ public:
     }
 
     template <class InputIterator, class = typename std::enable_if<flatmap_detail::qualifies_as_input_iterator<InputIterator>::value>::type>
-    void insert(stdext::sorted_unique_t, InputIterator first, InputIterator last) {
+    void insert(nonstd::sorted_unique_t, InputIterator first, InputIterator last) {
         // TODO: if InputIterator is bidirectional, this loop should (go backward??)
         // TODO: if we're inserting lots of elements, stick them at the end and then sort
         auto it = begin();
@@ -660,7 +659,7 @@ public:
 
     void insert(std::initializer_list<value_type> il) { this->insert(il.begin(), il.end()); }
 
-    void insert(stdext::sorted_unique_t s, std::initializer_list<value_type> il) { this->insert(s, il.begin(), il.end()); }
+    void insert(nonstd::sorted_unique_t s, std::initializer_list<value_type> il) { this->insert(s, il.begin(), il.end()); }
 
     // TODO: as specified, this function fails to preserve the allocator, and has UB for std::pmr containers
     containers extract() && {
