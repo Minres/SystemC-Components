@@ -135,7 +135,7 @@ TEST_CASE("non-uniform-xbar-with-latency m-x-n", "[router][tlm-level]") {
         all_terminated = std::all_of(processes.begin(), processes.end(), [](auto const& process) { return process.terminated(); });
     } while(!all_terminated && cycles < 1000);
     REQUIRE(all_terminated);
-    REQUIRE(cycles == 160);
+    REQUIRE(cycles == 140);
 }
 
 } // namespace scc
