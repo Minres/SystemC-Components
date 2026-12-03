@@ -37,8 +37,13 @@
 #include <stddef.h>
 #include <vector>
 
+#if __cplusplus >= 202302L
+#include <flat_map>
 namespace nonstd {
-
+using std::flat_map;
+}
+#else
+namespace nonstd {
 namespace flatmap_detail {
 template <class T, class = void> struct qualifies_as_range : std::false_type {};
 template <class T>
@@ -569,7 +574,8 @@ public:
 #if __cplusplus >= 201703L
     [[nodiscard]]
 #endif
-    bool empty() const noexcept {
+    bool
+    empty() const noexcept {
         return c_.keys.empty();
     }
     size_type size() const noexcept { return c_.keys.size(); }
@@ -1125,3 +1131,4 @@ flat_map(sorted_unique_t, std::initializer_list<std::pair<const Key, T>>, Alloca
 #endif
 
 } // namespace nonstd
+#endif
