@@ -56,6 +56,7 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
     , name(name) {
         sc_core::sc_spawn_options opts;
         opts.spawn_method();
+        sc_core::sc_spawn([this]() { fw(); }, nullptr, &opts);
         sc_core::sc_spawn([this]() { bw(); }, nullptr, &opts);
         tport.fw.bind(*this);
         iport.bw.bind(*this);
@@ -112,10 +113,10 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
         if(fw_que.has_next()) {
             auto trans = fw_que.get();
             SCCTRACE(name) << "Executing BW trans 0x" << std::hex << trans.get();
-            tlm_phase phase = tlm::BEGIN_RESP;
+            tlm_phase phase = tlm::BEGIN_REQ;
             sc_core::sc_time t;
-            auto res = tport.bw->nb_transport_bw(*trans, phase, t);
-            if((res == tlm::TLM_UPDATED && phase == tlm::END_RESP) || res == tlm::TLM_COMPLETED) {
+            auto res = iport.fw->nb_transport_fw(*trans, phase, t);
+            if((res == tlm::TLM_UPDATED && phase == tlm::END_REQ) || res == tlm::TLM_COMPLETED) {
                 adjust_to_clock_edge(t);
                 sc_core::next_trigger(t);
                 SCCTRACEALL(name) << "next_trigger @+" << t;
