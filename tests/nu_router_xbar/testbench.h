@@ -70,7 +70,6 @@ struct testbench : public sc_core::sc_module {
         router.bind(mem1.target, 1, 1_kB, 1_kB)(clk_66);
         router.bind(mem2.target, 2, 2_kB, 1_kB)(clk_100);
         router.bind(mem3.target, 3, 3_kB, 1_kB)(clk_50);
-        router.set_initiator_base(1, 1_MB);
         router.set_at_architecture(scc::at_router::crossbar::create<>, 0);
         router.clk_i(clk_100);
         configure_memory(mem0, clk_50);
