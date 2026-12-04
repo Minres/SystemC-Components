@@ -260,7 +260,7 @@ template <unsigned BUSWIDTH, typename TARGET_SOCKET_TYPE>
 void router<BUSWIDTH, TARGET_SOCKET_TYPE>::add_target_range(std::string name, uint64_t base, uint64_t size, bool remap) {
     auto it = target_name_lut.find(name);
 #ifndef NDEBUG
-#if(SYSTEMC_VERSION >= 20171012)
+#if (SYSTEMC_VERSION >= 20171012)
     if(it == target_name_lut.end()) {
         std::stringstream ss;
         ss << "No target index entry for '" << name << "' found ";
@@ -314,7 +314,8 @@ bool router<BUSWIDTH, TARGET_SOCKET_TYPE>::get_direct_mem_ptr(int i, tlm::tlm_ge
         trans.set_address(address);
     }
     size_t idx = addr_decoder.getEntry(address);
-    if(idx == addr_decoder.null_entry) {
+    const bool mapped = idx != addr_decoder.null_entry;
+    if(!mapped) {
         if(default_idx == std::numeric_limits<size_t>::max()) {
             if(warn_on_address_error) {
                 SCCWARN(SCMOD) << "target address=0x" << std::hex << address << " not found for "
@@ -326,16 +327,18 @@ bool router<BUSWIDTH, TARGET_SOCKET_TYPE>::get_direct_mem_ptr(int i, tlm::tlm_ge
         idx = default_idx;
     }
     // Modify address within transaction
-    auto offset = tranges[idx].remap ? tranges[idx].base : 0;
+    const auto offset = mapped && tranges[idx].remap ? tranges[idx].base : uint64_t{0};
     trans.set_address(address - offset);
     bool status = initiator[idx]->get_direct_mem_ptr(trans, dmi_data);
-    // make sure end address does not exceed size
-    auto const remap_base = tranges[idx].remap ? 0 : tranges[idx].base;
-    auto const remap_size = tranges[idx].size;
-    auto const remap_end = remap_base + remap_size;
-    auto const remap_end_overflow = remap_end < remap_base;
-    if(remap_size && !remap_end_overflow && dmi_data.get_end_address() >= remap_end)
-        dmi_data.set_end_address(remap_end - 1);
+    // Only decoded accesses are constrained by the target's mapped window.
+    if(mapped) {
+        auto const remap_base = tranges[idx].remap ? 0 : tranges[idx].base;
+        auto const remap_size = tranges[idx].size;
+        auto const remap_end = remap_base + remap_size;
+        auto const remap_end_overflow = remap_end < remap_base;
+        if(remap_size && !remap_end_overflow && dmi_data.get_end_address() >= remap_end)
+            dmi_data.set_end_address(remap_end - 1);
+    }
     // Calculate DMI address of target in system address space
     dmi_data.set_start_address(dmi_data.get_start_address() - ibases[i] + offset);
     dmi_data.set_end_address(dmi_data.get_end_address() - ibases[i] + offset);
@@ -357,7 +360,7 @@ unsigned router<BUSWIDTH, TARGET_SOCKET_TYPE>::transport_dbg(int i, tlm::tlm_gen
                 case util::range_lut<unsigned>::SINGLE_BYTE_RANGE:
                     start_addr = addr;
                 case util::range_lut<unsigned>::END_RANGE: {
-                    ext->node.elemets.emplace_back(start_addr, ext->offset + addr);
+                    ext->node.elemets.emplace_back(start_addr, addr);
                     auto new_ext = tlm::scc::memory_map_extension(ext->node.elemets.back());
                     new_ext.offset = start_addr;
                     trans.set_extension(&new_ext);
@@ -414,7 +417,14 @@ template <unsigned BUSWIDTH, typename TARGET_SOCKET_TYPE> void router<BUSWIDTH, 
         for(auto i = 0u; i < target.size(); ++i) {
             auto& igress = rt->igress[i];
             target[i].register_nb_transport_fw(
-                [&igress](tlm::tlm_generic_payload& trans, tlm::tlm_phase& phase, sc_core::sc_time& t) -> tlm::tlm_sync_enum {
+                [this, &igress, i](tlm::tlm_generic_payload& trans, tlm::tlm_phase& phase, sc_core::sc_time& t) -> tlm::tlm_sync_enum {
+                    if(phase == tlm::BEGIN_REQ) {
+                        ::sc_dt::uint64 address = trans.get_address();
+                        if(ibases[i]) {
+                            address += ibases[i];
+                            trans.set_address(address);
+                        }
+                    }
                     return igress.fw->nb_transport_fw(trans, phase, t);
                 });
             t_port_bw_adapt.emplace_back(std::make_unique<at_router::t_port_bw_adapter<TARGET_SOCKET_TYPE>>(target[i]));
@@ -440,6 +450,8 @@ template <unsigned BUSWIDTH, typename TARGET_SOCKET_TYPE> void router<BUSWIDTH, 
             SCCFATAL(SCMOD) << "When using a AT router implementation, the clock input of the router needs to be connected!";
         }
         rt->set_clock_if(clk_i.get_interface(0));
+        if(rt->update_width)
+            rt->update_width(*rt);
     }
 }
 
