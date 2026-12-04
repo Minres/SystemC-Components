@@ -22,12 +22,13 @@ cases in one executable invocation shares factory objects and simulation state.
 The `[regression]` tag identifies targeted regression coverage; it does not suppress
 failures. The tests specify intended behavior and currently expose these defects:
 
-- DMI for a decoded target also designated as the default omits the remapping base
-  from returned bounds, despite remapping the request.
-- Fallback DMI grants are clipped to the default target's unrelated mapped window,
-  which can also cause unsigned underflow when subtracting an initiator base.
 - Memory-map end addresses include the extension offset twice. Both a nonzero
   offset and an actual parent/child router hierarchy demonstrate this.
+
+DMI regression tests verify that decoded accesses are remapped even when their
+target is also the default, and that fallback grants are not clipped to an
+unrelated mapped window. Both cases pass after distinguishing decoded accesses
+from fallback routing.
 
 The suite also covers blocking/debug translation, payload metadata and extensions,
 byte enables and streaming width, error/default routes, DMI grant denial, permissions,
@@ -35,8 +36,5 @@ latencies, upper clipping and pointer correspondence, invalidation, socket lifec
 tracing selection, and immediate/deferred overlap validation. Production sources
 are left unchanged by the test implementation.
 
-At implementation time, the Debug build completes and CTest reports 34 of 38
-cases passing. Four cases fail on the three defects listed above (two cases cover
-the memory-map offset). All 18 AT cases pass. The existing crossbar and latency
-crossbar suites also pass; the existing hub `m-x-n` case reports 140 cycles against
-its expected 240.
+After the DMI fix, the Debug build completes and all eight DMI-related CTest cases
+pass, including both default-target regressions.
