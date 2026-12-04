@@ -85,7 +85,6 @@ struct testbench : public sc_core::sc_module {
         router.bind_target(mem2.target, 2, 2_kB, 1_kB);
         router.bind_target(mem3.target, 3, 3_kB, 1_kB);
 #endif
-        router.set_initiator_base(1, 1_MB);
         router.set_at_architecture(scc::at_router::crossbar::create<>);
 
         b2nb0.clk_i(clk);
