@@ -52,7 +52,8 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
     , iport((std::string(name) + "_iport").c_str())
     , fw_latency{(std::string(name) + "_fw_latency").c_str(), 0, "Latency of forward path in clock cycles"}
     , bw_latency{(std::string(name) + "_bw_latency").c_str(), 0, "Latency of backward path in clock cycles"}
-    , buswidth(bus_width)
+    , tport_buswidth(bus_width)
+    , iport_buswidth(bus_width)
     , name(name) {
         sc_core::sc_spawn_options opts;
         opts.spawn_method();
@@ -60,15 +61,19 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
         sc_core::sc_spawn([this]() { bw(); }, nullptr, &opts);
         tport.fw.bind(*this);
         iport.bw.bind(*this);
-        iport.set_width = [this](unsigned width) { this->buswidth = width; };
+        iport.set_width = [this](unsigned width) { this->iport_buswidth = width; };
+        tport.set_width = [this](unsigned width) { this->tport_buswidth = width; };
     }
 
-    sc_core::sc_time const& get_clk_period() {
+    sc_core::sc_time const& get_target_clk_period() {
+        return tport.clk.get_interface() ? tport.clk->read() : (clk_if ? clk_if->read() : sc_core::SC_ZERO_TIME);
+    }
+
+    sc_core::sc_time const& get_intor_clk_period() {
         return iport.clk.get_interface() ? iport.clk->read() : (clk_if ? clk_if->read() : sc_core::SC_ZERO_TIME);
     }
 
-    bool adjust_to_clock_edge(sc_core::sc_time& t) {
-        auto clk_period = get_clk_period();
+    bool adjust_to_clock_edge(sc_core::sc_time& t, sc_core::sc_time& clk_period) {
         if(clk_period.value()) {
             auto offset = t % clk_period;
             if(offset.value()) {
@@ -79,12 +84,23 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
         return false;
     }
 
+    bool adjust_to_target_clock_edge(sc_core::sc_time& t) {
+        auto clk_period = get_target_clk_period();
+        return adjust_to_clock_edge(t, clk_period);
+    }
+
+    bool adjust_to_intor_clock_edge(sc_core::sc_time& t) {
+        auto clk_period = get_intor_clk_period();
+        return adjust_to_clock_edge(t, clk_period);
+    }
+
     tlm::tlm_sync_enum nb_transport_fw(tlm_generic_payload& trans, tlm_phase& phase, sc_core::sc_time& t) override {
-        adjust_to_clock_edge(t);
+        adjust_to_intor_clock_edge(t);
         if(phase == tlm::BEGIN_REQ) {
-            t += get_clk_period() * fw_latency;
-            fw_que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t);
+            fw_que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t + get_target_clk_period() * fw_latency);
             phase = tlm::END_REQ;
+            auto cycles = trans.is_write() ? (trans.get_data_length() * 8 + tport_buswidth - 1) / tport_buswidth : 1;
+            t += (cycles * get_intor_clk_period()) - 1_ps;
             return tlm::TLM_UPDATED;
         }
         if(phase == tlm::END_RESP) {
@@ -95,11 +111,13 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
     }
 
     tlm::tlm_sync_enum nb_transport_bw(tlm_generic_payload& trans, tlm_phase& phase, sc_core::sc_time& t) override {
+        adjust_to_target_clock_edge(t);
         if(phase == tlm::BEGIN_RESP) {
             SCCTRACE(name) << "Received BW trans 0x" << std::hex << &trans;
-            t += get_clk_period() * bw_latency;
-            bw_que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t);
+            bw_que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t + get_intor_clk_period() * bw_latency);
             phase = tlm::END_RESP;
+            auto cycles = trans.is_read() ? (trans.get_data_length() * 8 + iport_buswidth - 1) / iport_buswidth : 1;
+            t += (cycles * get_target_clk_period()) - 1_ps;
             return tlm::TLM_UPDATED;
         } else if(phase == tlm::END_REQ) {
             return tlm::TLM_ACCEPTED;
@@ -117,7 +135,7 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
             sc_core::sc_time t;
             auto res = iport.fw->nb_transport_fw(*trans, phase, t);
             if((res == tlm::TLM_UPDATED && phase == tlm::END_REQ) || res == tlm::TLM_COMPLETED) {
-                adjust_to_clock_edge(t);
+                adjust_to_intor_clock_edge(t);
                 sc_core::next_trigger(t);
                 SCCTRACEALL(name) << "next_trigger @+" << t;
                 return;
@@ -138,7 +156,7 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
             sc_core::sc_time t;
             auto res = tport.bw->nb_transport_bw(*trans, phase, t);
             if((res == tlm::TLM_UPDATED && phase == tlm::END_RESP) || res == tlm::TLM_COMPLETED) {
-                adjust_to_clock_edge(t);
+                adjust_to_target_clock_edge(t);
                 sc_core::next_trigger(t);
                 SCCTRACEALL(name) << "next_trigger @+" << t;
                 return;
@@ -152,7 +170,8 @@ struct nb_pipe : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm
     }
 
 private:
-    unsigned buswidth;
+    unsigned tport_buswidth;
+    unsigned iport_buswidth;
     using que_entry = tlm::scc::tlm_gp_shared_ptr;
     scc::peq<que_entry> fw_que;
     scc::peq<que_entry> bw_que;

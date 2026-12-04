@@ -92,9 +92,12 @@ struct nb_decoder : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::
             }
             adjust_to_clock_edge(t);
             auto res = iport[idx].fw->nb_transport_fw(trans, phase, t);
-            if(res == tlm::TLM_UPDATED && phase == tlm::BEGIN_RESP) {
+            if(res == tlm::TLM_UPDATED) {
                 adjust_to_clock_edge(t);
-                que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t);
+                if(phase == tlm::BEGIN_RESP) {
+                    que.notify(tlm::scc::tlm_gp_shared_ptr(&trans), t);
+                }
+                t -= 1_ps;
             }
             return res;
         }
@@ -146,6 +149,8 @@ struct nb_decoder : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::
     }
 
     void set_default_target(size_t idx) { default_idx = idx; }
+
+    unsigned get_buswidth() { return buswidth; }
 
 private:
     unsigned buswidth;
