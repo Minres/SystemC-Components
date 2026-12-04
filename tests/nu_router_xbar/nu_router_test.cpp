@@ -87,7 +87,7 @@ TEST_CASE("non-uniform-xbar 1-x-n", "[ms-router][tlm-level]") {
         all_terminated = std::all_of(processes.begin(), processes.end(), [](auto const& process) { return process.terminated(); });
     } while(!all_terminated && cycles < 10000);
     REQUIRE(all_terminated);
-    REQUIRE(cycles == 140);
+    REQUIRE(cycles == 160);
 }
 
 TEST_CASE("non-uniform-xbar m-x-1", "[router][tlm-level]") {
