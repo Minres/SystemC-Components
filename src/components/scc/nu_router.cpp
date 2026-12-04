@@ -69,7 +69,8 @@ bool nu_router::get_direct_mem_ptr(int i, tlm::tlm_generic_payload& trans, tlm::
         trans.set_address(address);
     }
     size_t idx = addr_decoder.getEntry(address);
-    if(idx == addr_decoder.null_entry) {
+    const bool mapped = idx != addr_decoder.null_entry;
+    if(!mapped) {
         if(default_idx == std::numeric_limits<size_t>::max()) {
             if(warn_on_address_error) {
                 SCCWARN(SCMOD) << "target address=0x" << std::hex << address << " not found for "
@@ -80,8 +81,7 @@ bool nu_router::get_direct_mem_ptr(int i, tlm::tlm_generic_payload& trans, tlm::
         }
         idx = default_idx;
     }
-    // Modify address within transaction
-    auto offset = tranges[idx].remap ? tranges[idx].base : 0;
+    const auto offset = mapped && tranges[idx].remap ? tranges[idx].base : uint64_t{0};
     trans.set_address(address - offset);
     bool status = false; // initiator[idx]->
     std::visit(
@@ -94,13 +94,15 @@ bool nu_router::get_direct_mem_ptr(int i, tlm::tlm_generic_payload& trans, tlm::
             }
         },
         initiators[idx].sckt);
-    // make sure end address does not exceed size
-    auto const remap_base = tranges[idx].remap ? 0 : tranges[idx].base;
-    auto const remap_size = tranges[idx].size;
-    auto const remap_end = remap_base + remap_size;
-    auto const remap_end_overflow = remap_end < remap_base;
-    if(remap_size && !remap_end_overflow && dmi_data.get_end_address() >= remap_end)
-        dmi_data.set_end_address(remap_end - 1);
+    // Only decoded accesses are constrained by the target's mapped window.
+    if(mapped) {
+        auto const remap_base = tranges[idx].remap ? 0 : tranges[idx].base;
+        auto const remap_size = tranges[idx].size;
+        auto const remap_end = remap_base + remap_size;
+        auto const remap_end_overflow = remap_end < remap_base;
+        if(remap_size && !remap_end_overflow && dmi_data.get_end_address() >= remap_end)
+            dmi_data.set_end_address(remap_end - 1);
+    }
     // Calculate DMI address of target in system address space
     dmi_data.set_start_address(dmi_data.get_start_address() - ibases[i] + offset);
     dmi_data.set_end_address(dmi_data.get_end_address() - ibases[i] + offset);
@@ -122,12 +124,12 @@ unsigned nu_router::transport_dbg(int i, tlm::tlm_generic_payload& trans) {
                 case util::range_lut<unsigned>::SINGLE_BYTE_RANGE:
                     start_addr = addr;
                 case util::range_lut<unsigned>::END_RANGE: {
-                    ext->node.elemets.emplace_back(start_addr, ext->offset + addr);
+                    ext->node.elemets.emplace_back(start_addr, addr);
                     auto new_ext = tlm::scc::memory_map_extension(ext->node.elemets.back());
                     new_ext.offset = start_addr;
                     trans.set_extension(&new_ext);
                     std::visit(
-                        [this, &trans](auto& sckt) {
+                        [&trans](auto& sckt) {
                             using T = std::decay_t<decltype(sckt)>;
                             if constexpr(std::is_same_v<T, std::monostate>) {
                                 throw std::runtime_error("uninitialized initiator");
@@ -167,7 +169,7 @@ unsigned nu_router::transport_dbg(int i, tlm::tlm_generic_payload& trans) {
     // Forward debug transaction to appropriate target
     unsigned res = 0;
     std::visit(
-        [this, &trans, &res](auto& sckt) {
+        [&trans, &res](auto& sckt) {
             using T = std::decay_t<decltype(sckt)>;
             if constexpr(std::is_same_v<T, std::monostate>) {
                 throw std::runtime_error("uninitialized initiator");
@@ -210,15 +212,22 @@ void nu_router::before_end_of_elaboration() {
             auto& tgt = targets[i];
             unsigned bus_width = 0;
             std::visit(
-                [this, &igress, &bus_width](auto& sckt) {
+                [this, &igress, &bus_width, i](auto& sckt) {
                     using T = std::decay_t<decltype(sckt)>;
                     if constexpr(std::is_same_v<T, std::monostate>) {
                         throw std::runtime_error("uninitialized initiator");
                     } else {
-                        sckt.register_nb_transport_fw(
-                            [&igress](tlm::tlm_generic_payload& trans, tlm::tlm_phase& phase, sc_core::sc_time& t) -> tlm::tlm_sync_enum {
-                                return igress.fw->nb_transport_fw(trans, phase, t);
-                            });
+                        sckt.register_nb_transport_fw([this, &igress, i](tlm::tlm_generic_payload& trans, tlm::tlm_phase& phase,
+                                                                         sc_core::sc_time& t) -> tlm::tlm_sync_enum {
+                            if(phase == tlm::BEGIN_REQ) {
+                                ::sc_dt::uint64 address = trans.get_address();
+                                if(ibases[i]) {
+                                    address += ibases[i];
+                                    trans.set_address(address);
+                                }
+                            }
+                            return igress.fw->nb_transport_fw(trans, phase, t);
+                        });
                         t_port_bw_adapt.emplace_back(std::make_unique<at_router::t_port_bw_adapter<T>>(sckt));
                         bus_width = sckt.get_bus_width();
                     }
