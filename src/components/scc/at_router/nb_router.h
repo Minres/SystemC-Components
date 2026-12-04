@@ -45,12 +45,16 @@ template <typename TYPES = tlm::tlm_base_protocol_types> struct nb_router {
             a.clk_if = clk_if;
         for(auto& d : decoder)
             d.clk_if = clk_if;
+        for(auto& p : pipe)
+            p.clk_if = clk_if;
     }
 
     void set_default_target(size_t idx) {
         for(auto& d : decoder)
             d.set_default_target(idx);
     }
+
+    std::function<void(nb_router<TYPES>&)> update_width;
 };
 
 template <typename TYPES = tlm::tlm_base_protocol_types>

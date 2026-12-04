@@ -116,6 +116,8 @@ struct nb_arbiter : public tlm::tlm_bw_nonblocking_transport_if<typename TYPES::
         unsigned idx;
     };
 
+    unsigned get_buswidth() { return buswidth; }
+
 private:
     unsigned buswidth;
     const std::string name;

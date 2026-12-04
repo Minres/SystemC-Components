@@ -71,6 +71,7 @@ TEST_CASE("non-uniform-xbar-with-latency 1-x-n", "[ms-router][tlm-level]") {
     auto& dut = factory::get<testbench>();
     std::queue<config> jobs;
     unsigned cycles{0};
+    sc_start(sc_core::SC_ZERO_TIME);
     sc_start(10 * dut.clk_50.read());
     jobs.emplace(0x0, 16, 0);
     jobs.emplace(0x400, 16, 0);
@@ -94,6 +95,7 @@ TEST_CASE("non-uniform-xbar-with-latency m-x-1", "[router][tlm-level]") {
     auto& dut = factory::get<testbench>();
     std::queue<config> jobs;
     unsigned cycles{0};
+    sc_start(sc_core::SC_ZERO_TIME);
     sc_start(10 * dut.clk_50.read());
     jobs.emplace(0x0, 16, 0);
     jobs.emplace(0x0, 16, 1);
@@ -115,6 +117,7 @@ TEST_CASE("non-uniform-xbar-with-latency m-x-n", "[router][tlm-level]") {
     auto& dut = factory::get<testbench>();
     std::queue<config> jobs;
     unsigned cycles{0};
+    sc_start(sc_core::SC_ZERO_TIME);
     sc_start(10 * dut.clk_50.read());
     jobs.emplace(0x0, 16, 0);
     jobs.emplace(0x400, 16, 0);
