@@ -14,6 +14,7 @@
 #include <scc/report.h>
 #include <scc/trace.h>
 #include <scc/tracer.h>
+#include <sysc/kernel/sc_time.h>
 #include <util/ities.h>
 
 using namespace scc;
@@ -41,6 +42,8 @@ int sc_main(int argc, char* argv[]) {
     if(setjmp(abrt) == 0) {
         // instantiate design(s)
         factory::get_instance().create();
+        // finish elaboration
+        sc_core::sc_start(sc_core::SC_ZERO_TIME);
         // run tests
         result = Catch::Session().run(argc, argv);
         // destroy design(s)
