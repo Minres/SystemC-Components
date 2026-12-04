@@ -56,7 +56,7 @@ struct fst_trace {
 
     virtual uintptr_t get_hash() = 0;
 
-    virtual ~fst_trace(){};
+    virtual ~fst_trace() {};
 
     const std::string name;
     fstHandle fst_hndl{0};
@@ -210,6 +210,10 @@ template <> void fst_trace_t<sc_dt::sc_lv_base, sc_dt::sc_lv_base>::record(void*
             cstr++;
     fstWriterEmitValueChange(m_fst, fst_hndl, str.c_str());
 }
+template <> void fst_trace_t<sc_core::sc_time, sc_core::sc_time>::record(void* m_fst) {
+    auto val = old_val.to_seconds();
+    fstWriterEmitValueChange(m_fst, fst_hndl, &val);
+}
 } // namespace trace
 
 fst_trace_file::fst_trace_file(const char* name, std::function<bool()>& enable)
@@ -276,9 +280,9 @@ template <typename T, typename OT = T> bool changed(trace::fst_trace* trace) {
         all_traces.emplace_back(this, &changed<tp, tpo>, new trace::fst_trace_t<tp, tpo>(object, name));                                   \
     }
 
-#if(SYSTEMC_VERSION >= 20171012) || defined(NCSC)
+#if (SYSTEMC_VERSION >= 20171012) || defined(NCSC)
 void fst_trace_file::trace(const sc_core::sc_event& object, const std::string& name) {}
-void fst_trace_file::trace(const sc_core::sc_time& object, const std::string& name) {}
+DECL_TRACE_METHOD_A(sc_core::sc_time)
 #endif
 DECL_TRACE_METHOD_A(bool)
 DECL_TRACE_METHOD_A(sc_dt::sc_bit)
@@ -333,9 +337,9 @@ void fst_trace_file::trace(const unsigned int& object, const std::string& name, 
         return &all_traces.back();                                                                                                         \
     }
 
-#if(SYSTEMC_VERSION >= 20171012)
+#if (SYSTEMC_VERSION >= 20171012)
 observer::notification_handle* fst_trace_file::observe(const sc_core::sc_event& object, const std::string& name) { return nullptr; }
-observer::notification_handle* fst_trace_file::observe(const sc_core::sc_time& object, const std::string& name) { return nullptr; }
+DECL_REGISTER_METHOD_A(sc_core::sc_time)
 #endif
 
 DECL_REGISTER_METHOD_A(bool)

@@ -38,6 +38,7 @@ template <> inline trace_type traits<sc_dt::sc_fxval>::get_type() { return REAL;
 template <> inline trace_type traits<sc_dt::sc_fxval_fast>::get_type() { return REAL; }
 template <> inline trace_type traits<sc_dt::sc_fxnum>::get_type() { return REAL; }
 template <> inline trace_type traits<sc_dt::sc_fxnum_fast>::get_type() { return REAL; }
+template <> inline trace_type traits<sc_core::sc_time>::get_type() { return REAL; }
 
 template <> inline unsigned traits<bool>::get_bits(bool const&) { return 1; }
 template <> inline unsigned traits<sc_dt::sc_bit>::get_bits(sc_dt::sc_bit const&) { return 1; }

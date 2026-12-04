@@ -196,7 +196,7 @@ template <typename T, typename OT> void vcd_trace_t<T, OT>::record(FPTR os) {
         vcdEmitValueChange64(os, trc_hndl, bits, old_val);
 }
 template <> void vcd_trace_t<sc_core::sc_time, sc_core::sc_time>::record(FPTR os) {
-    vcdEmitValueChange64(os, trc_hndl, bits, old_val.value());
+    vcdEmitValueChangeReal(os, trc_hndl, 64, old_val.to_seconds());
 }
 template <> void vcd_trace_t<bool, bool>::record(FPTR os) { vcdEmitValueChange(os, trc_hndl, 1, old_val ? "1" : "0"); }
 template <> void vcd_trace_t<sc_dt::sc_bit, sc_dt::sc_bit>::record(FPTR os) { vcdEmitValueChange(os, trc_hndl, 1, old_val ? "1" : "0"); }
