@@ -226,8 +226,8 @@ void nu_router::before_end_of_elaboration() {
                 tgt.sckt);
             igress.bw(*t_port_bw_adapt.back());
             igress.clk(tgt.clk);
-            // if(igress.set_width)
-            //     igress.set_width(bus_width);
+            if(igress.set_width)
+                igress.set_width(bus_width);
         }
         for(auto i = 0u; i < initiators.size(); ++i) {
             auto& egress = rt->egress[i];
@@ -251,9 +251,11 @@ void nu_router::before_end_of_elaboration() {
                 intor.sckt);
             egress.fw(*i_port_bw_adapt.back());
             egress.clk(intor.clk);
-            // if(egress.set_width)
-            //     egress.set_width(bus_width);
+            if(egress.set_width)
+                egress.set_width(bus_width);
         }
+        if(rt->update_width)
+            rt->update_width(*rt);
     }
 }
 
