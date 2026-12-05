@@ -34,7 +34,11 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <stddef.h>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #if __cplusplus >= 202302L
@@ -57,7 +61,7 @@ using is_random_access_iterator =
 template <int I> struct priority_tag : priority_tag<I - 1> {};
 template <> struct priority_tag<0> {};
 
-// As proposed in P0591R4. Guaranteed copy elision makes this do the right thing.
+// As proposed in P0591R4. Before C++17, T must be move- or copy-constructible.
 template <class T, class Alloc, class... Args,
           class = typename std::enable_if<std::uses_allocator<T, Alloc>::value &&
                                           std::is_constructible<T, std::allocator_arg_t, const Alloc&, Args&&...>::value>::type>
@@ -129,7 +133,7 @@ template <class Compare, class Head, class... Rest> void sort_together(Compare& 
             flatmap_detail::swap_together(pivot_idx, right - 1, head, rest...);
         }
         const auto& pivot_elt = *(head + (right - 1));
-        auto less_than_pivot = [&](const auto& x) -> bool { return less(x, pivot_elt); };
+        auto less_than_pivot = [&](decltype(pivot_elt) x) -> bool { return less(x, pivot_elt); };
         size_t correct_pivot_idx = flatmap_detail::partition_together(less_than_pivot, left, right - 1, head, rest...);
         if(correct_pivot_idx != right - 1) {
             flatmap_detail::swap_together(correct_pivot_idx, right - 1, head, rest...);
@@ -568,8 +572,8 @@ public:
     reverse_iterator rend() noexcept { return reverse_iterator(begin()); }
     const_reverse_iterator rend() const noexcept { return const_reverse_iterator(begin()); }
 
-    const_reverse_iterator crbegin() const noexcept { return const_reverse_iterator(begin()); }
-    const_reverse_iterator crend() const noexcept { return const_reverse_iterator(end()); }
+    const_reverse_iterator crbegin() const noexcept { return const_reverse_iterator(end()); }
+    const_reverse_iterator crend() const noexcept { return const_reverse_iterator(begin()); }
 
 #if __cplusplus >= 201703L
     [[nodiscard]]
@@ -654,9 +658,9 @@ public:
         auto it = begin();
         while(first != last) {
             std::pair<Key, Mapped> t(*first);
-            it = std::partition_point(it, this->end(), [&](const auto& elt) { return bool(compare_(elt.first, t.first)); });
+            it = std::partition_point(it, this->end(), [&](const reference& elt) { return bool(compare_(elt.first, t.first)); });
             if(it == this->end() || bool(compare_(t.first, it->first))) {
-                it = this->emplace(it, std::move(t));
+                it = this->emplace_hint(it, std::move(t));
             }
             ++it;
             ++first;
@@ -875,64 +879,64 @@ public:
     }
 
     iterator lower_bound(const Key& k) {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, k)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, k)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     const_iterator lower_bound(const Key& k) const {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, k)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, k)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent> iterator lower_bound(const K& x) {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, x)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, x)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent> const_iterator lower_bound(const K& x) const {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, x)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, x)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     iterator upper_bound(const Key& k) {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return !bool(compare_(k, elt)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(k, elt)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     const_iterator upper_bound(const Key& k) const {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return !bool(compare_(k, elt)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(k, elt)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent> iterator upper_bound(const K& x) {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return !bool(compare_(x, elt)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(x, elt)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent> const_iterator upper_bound(const K& x) const {
-        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return !bool(compare_(x, elt)); });
+        auto kit = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(x, elt)); });
         auto vit = c_.values.begin() + (kit - c_.keys.begin());
         return flatmap_detail::make_iterator(kit, vit);
     }
 
     std::pair<iterator, iterator> equal_range(const Key& k) {
-        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, k)); });
-        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const auto& elt) { return !bool(compare_(k, elt)); });
+        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, k)); });
+        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(k, elt)); });
         auto vit1 = c_.values.begin() + (kit1 - c_.keys.begin());
         auto vit2 = c_.values.begin() + (kit2 - c_.keys.begin());
         return {flatmap_detail::make_iterator(kit1, vit1), flatmap_detail::make_iterator(kit2, vit2)};
     }
 
     std::pair<const_iterator, const_iterator> equal_range(const Key& k) const {
-        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, k)); });
-        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const auto& elt) { return !bool(compare_(k, elt)); });
+        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, k)); });
+        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(k, elt)); });
         auto vit1 = c_.values.begin() + (kit1 - c_.keys.begin());
         auto vit2 = c_.values.begin() + (kit2 - c_.keys.begin());
         return {flatmap_detail::make_iterator(kit1, vit1), flatmap_detail::make_iterator(kit2, vit2)};
@@ -940,8 +944,8 @@ public:
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent>
     std::pair<iterator, iterator> equal_range(const K& x) {
-        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, x)); });
-        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const auto& elt) { return !bool(compare_(x, elt)); });
+        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, x)); });
+        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(x, elt)); });
         auto vit1 = c_.values.begin() + (kit1 - c_.keys.begin());
         auto vit2 = c_.values.begin() + (kit2 - c_.keys.begin());
         return {flatmap_detail::make_iterator(kit1, vit1), flatmap_detail::make_iterator(kit2, vit2)};
@@ -949,8 +953,8 @@ public:
 
     template <class K, class Compare_ = Compare, class = typename Compare_::is_transparent>
     std::pair<const_iterator, const_iterator> equal_range(const K& x) const {
-        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const auto& elt) { return bool(compare_(elt, x)); });
-        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const auto& elt) { return !bool(compare_(x, elt)); });
+        auto kit1 = std::partition_point(c_.keys.begin(), c_.keys.end(), [&](const key_type& elt) { return bool(compare_(elt, x)); });
+        auto kit2 = std::partition_point(kit1, c_.keys.end(), [&](const key_type& elt) { return !bool(compare_(x, elt)); });
         auto vit1 = c_.values.begin() + (kit1 - c_.keys.begin());
         auto vit2 = c_.values.begin() + (kit2 - c_.keys.begin());
         return {flatmap_detail::make_iterator(kit1, vit1), flatmap_detail::make_iterator(kit2, vit2)};
@@ -973,7 +977,7 @@ private:
 template <class Key, class Mapped, class Compare, class KeyContainer, class MappedContainer>
 bool operator==(const flat_map<Key, Mapped, Compare, KeyContainer, MappedContainer>& x,
                 const flat_map<Key, Mapped, Compare, KeyContainer, MappedContainer>& y) {
-    return std::equal(x.begin(), x.end(), y.begin(), y.end());
+    return x.size() == y.size() && std::equal(x.begin(), x.end(), y.begin());
 }
 
 template <class Key, class Mapped, class Compare, class KeyContainer, class MappedContainer>
