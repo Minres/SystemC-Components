@@ -13,9 +13,9 @@ foreach(architecture IN ITEMS lt lt64 crossbar xbar_lat hub)
     else()
         set(bus_width 64)
     endif()
-    add_executable(${test_target} ${test_source} sc_main.cpp)
+    add_executable(${test_target} ${test_source} ${test_util_SOURCE_DIR}/sc_main.cpp)
     target_link_libraries(${test_target} PRIVATE scc::components test_util)
-    target_compile_definitions(${test_target} PRIVATE ROUTER_${architecture} ROUTER_TEST_WIDTH=${bus_width})
+    target_compile_definitions(${test_target} PRIVATE ROUTER_${architecture} ROUTER_TEST_WIDTH=${bus_width} NO_ELAB)
     if(NOT THREAD_SANITIZER)
         catch_discover_tests(${test_target}
             TEST_PREFIX "${test_target}::"
