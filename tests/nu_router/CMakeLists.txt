@@ -8,9 +8,9 @@ foreach(architecture IN ITEMS lt crossbar xbar_lat hub)
     else()
         set(test_source at_test.cpp)
     endif()
-    add_executable(${test_target} ${test_source} sc_main.cpp)
+    add_executable(${test_target} ${test_source} ${test_util_SOURCE_DIR}/sc_main.cpp)
     target_link_libraries(${test_target} PRIVATE scc::components test_util)
-    target_compile_definitions(${test_target} PRIVATE NU_ROUTER_${architecture})
+    target_compile_definitions(${test_target} PRIVATE NU_ROUTER_${architecture} NO_ELAB)
     if(NOT THREAD_SANITIZER)
         catch_discover_tests(${test_target}
             TEST_PREFIX "${test_target}::"

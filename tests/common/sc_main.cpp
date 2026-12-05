@@ -42,8 +42,10 @@ int sc_main(int argc, char* argv[]) {
     if(setjmp(abrt) == 0) {
         // instantiate design(s)
         factory::get_instance().create();
+#ifndef NO_ELAB
         // finish elaboration
         sc_core::sc_start(sc_core::SC_ZERO_TIME);
+#endif
         // run tests
         result = Catch::Session().run(argc, argv);
         // destroy design(s)
