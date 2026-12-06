@@ -446,8 +446,7 @@ void device::reset() {
     cfg_regs.reset();
 
     for(auto& bar : m_bars) {
-        bar.addr_lo = ::pci::PCI_BAR_UNMAPPED & ~(bar.size - 1);
-        bar.addr_hi = bar.is_64bit ? ::pci::PCI_BAR_UNMAPPED : 0u;
+        bar.set_addr(::pci::PCI_BAR_UNMAPPED & ~(bar.size - 1), bar.is_64bit ? ::pci::PCI_BAR_UNMAPPED : 0u);
     }
 
     update_bars();
@@ -470,8 +469,7 @@ void device::pci_declare_bar(int barno, std::uint64_t size, std::uint32_t type) 
     m_bars[barno].is_io = is_io;
     m_bars[barno].is_64bit = is_64;
     m_bars[barno].is_prefetch = is_prefetch;
-    m_bars[barno].addr_lo = ::pci::PCI_BAR_UNMAPPED & ~(size - 1);
-    m_bars[barno].addr_hi = is_64 ? ::pci::PCI_BAR_UNMAPPED : 0u;
+    m_bars[barno].set_addr(::pci::PCI_BAR_UNMAPPED & ~(size - 1), is_64 ? ::pci::PCI_BAR_UNMAPPED : 0u);
     m_bars[barno].host = nullptr;
     m_bars[barno].is_implemented = true;
 

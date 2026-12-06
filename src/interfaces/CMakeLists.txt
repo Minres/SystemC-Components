@@ -15,7 +15,7 @@ set(LIB_SOURCES
     eth/eth_tlm.cpp
     bp/pe/bp_initiator.cpp
 )
-if(CMAKE_CXX_STANDARD GREATER 17)
+if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
     list(APPEND LIB_SOURCES pci/pci.cpp)
 endif()
 add_library(${PROJECT_NAME} ${LIB_SOURCES})

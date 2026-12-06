@@ -125,18 +125,15 @@ struct pci_bar {
     bool is_64bit;
     bool is_prefetch;
     bool is_implemented;
-    union {
-        std::uint64_t addr;
-        struct {
-            std::uint32_t addr_lo;
-            std::uint32_t addr_hi;
-        };
-    };
+    std::uint64_t addr;
     std::uint64_t size;
     std::uint8_t* host;
 
+    std::uint32_t addr_lo() const { return static_cast<std::uint32_t>(addr); }
+    void set_addr(std::uint32_t lo, std::uint32_t hi) { addr = std::uint64_t{lo} | (std::uint64_t{hi} << 32); }
+
     std::uint64_t mask() const { return ~(size - 1); }
-    bool is_mapped() const { return (addr_lo ^ -1) & mask(); }
+    bool is_mapped() const { return (addr_lo() ^ std::uint32_t{0xffffffffu}) & mask(); }
 };
 
 struct pci_config {
