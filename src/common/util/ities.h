@@ -101,6 +101,12 @@ template <typename T> typename std::enable_if<std::is_signed<T>::value, T>::type
     return (field & ~(~T(1) << (width - 1) << 1)) - (field & (T(1) << (width - 1)) << 1);
 }
 
+constexpr uint64_t bit_set(size_t offset) { return offset < 64 ? uint64_t(1) << offset : 0; }
+
+constexpr uint64_t bit_mask(size_t width, size_t offset = 0) {
+    return offset >= 64 ? 0 : (width >= 64 ? std::numeric_limits<uint64_t>::max() : ((uint64_t(1) << width) - 1)) << offset;
+}
+
 template <typename T> struct bit_slice {
     T& value;
     unsigned base, width;
@@ -545,6 +551,22 @@ inline std::string glob_to_regex(std::string val) {
     oss << "$";
     return oss.str();
 }
+
+class stream_flags_guard {
+    std::ostream& m_stream;
+    std::ios::fmtflags m_flags;
+    char m_fill;
+
+public:
+    explicit stream_flags_guard(std::ostream& stream)
+    : m_stream(stream)
+    , m_flags(stream.flags())
+    , m_fill(stream.fill()) {}
+    ~stream_flags_guard() {
+        m_stream.flags(m_flags);
+        m_stream.fill(m_fill);
+    }
+};
 
 // ============================================================
 // File type detection

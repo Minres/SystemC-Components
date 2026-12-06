@@ -1,4 +1,4 @@
-project(interfaces VERSION ${scc_VERSION} LANGUAGES CXX)
+project(scc-interfaces VERSION ${scc_VERSION} LANGUAGES CXX)
 
 set(LIB_SOURCES
     apb/apb_tlm.cpp
@@ -15,9 +15,11 @@ set(LIB_SOURCES
     eth/eth_tlm.cpp
     bp/pe/bp_initiator.cpp
 )
-
+if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
+    list(APPEND LIB_SOURCES pci/pci.cpp)
+endif()
 add_library(${PROJECT_NAME} ${LIB_SOURCES})
-add_library(scc::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
+add_library(scc::interfaces ALIAS ${PROJECT_NAME})
 add_library(busses ALIAS ${PROJECT_NAME})
 #TODO: remove alias
 add_library(scc::busses ALIAS ${PROJECT_NAME})
@@ -33,7 +35,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # for client in install mode
 )
 target_link_libraries(${PROJECT_NAME} PUBLIC tlm-interfaces)
-target_link_libraries(${PROJECT_NAME} PRIVATE scc-sysc)
+target_link_libraries(${PROJECT_NAME} PUBLIC scc-sysc)
 
 if(CLANG_TIDY_EXE)
     set_target_properties(${PROJECT_NAME} PROPERTIES CXX_CLANG_TIDY "${DO_CLANG_TIDY}")
@@ -56,7 +58,7 @@ install(EXPORT ${PROJECT_NAME}-targets
     NAMESPACE scc::
 )
 
-foreach(dir IN ITEMS ahb apb axi cxs obi ocp spi tilelink)
+foreach(dir IN ITEMS ahb apb axi cxs obi ocp spi tilelink pci)
     install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${dir} COMPONENT busses
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} # target directory
         FILES_MATCHING # install only matched files

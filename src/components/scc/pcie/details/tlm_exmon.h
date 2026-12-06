@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 MINRES Technologies GmbH
+
+// Adapted from VCML for SCC: namespace, include paths and PCIe support scope.
+/******************************************************************************
+ *                                                                            *
+ * Copyright (C) 2022 MachineWare GmbH                                        *
+ * All Rights Reserved                                                        *
+ *                                                                            *
+ ******************************************************************************/
+
+#ifndef SCC_PCIE_DETAILS_TLM_EXMON_H
+#define SCC_PCIE_DETAILS_TLM_EXMON_H
+
+#include "range.h"
+#include <systemc>
+#include <tlm>
+
+namespace scc::pcie::details {
+
+struct exlock {
+    int cpu;
+    range addr;
+};
+
+class tlm_exmon {
+private:
+    std::vector<exlock> m_locks;
+
+public:
+    const std::vector<exlock> get_locks() const { return m_locks; }
+
+    tlm_exmon() = default;
+    virtual ~tlm_exmon() = default;
+
+    bool has_lock(int cpu, const range& r) const;
+    bool add_lock(int cpu, const range& r);
+
+    void break_locks(int cpu);
+    void break_locks(const range& r);
+
+    bool update(tlm::tlm_generic_payload& tx);
+
+    bool override_dmi(const tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi);
+};
+
+} // namespace scc::pcie::details
+
+#endif

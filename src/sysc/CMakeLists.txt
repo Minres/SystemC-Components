@@ -112,7 +112,7 @@ if(ENABLE_SQLITE)
 endif()
 
 add_library(${PROJECT_NAME} ${LIB_SOURCES})
-add_library(scc::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
+add_library(scc::sysc ALIAS ${PROJECT_NAME})
 
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /W4)
