@@ -14,9 +14,10 @@ set(LIB_SOURCES
     cxs/cxs_tlm.cpp
     eth/eth_tlm.cpp
     bp/pe/bp_initiator.cpp
-    pci/pci.cpp
 )
-
+if(CMAKE_CXX_STANDARD GREATER 17)
+    list(APPEND LIB_SOURCES pci/pci.cpp)
+endif()
 add_library(${PROJECT_NAME} ${LIB_SOURCES})
 add_library(scc::interfaces ALIAS ${PROJECT_NAME})
 add_library(busses ALIAS ${PROJECT_NAME})
