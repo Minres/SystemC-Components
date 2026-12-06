@@ -208,13 +208,14 @@ public:
 
     configuration_registers(const ::pci::pci_config& config, bool pcie, std::function<void()> sync, std::function<bool()> big_endian);
 
-    template <typename DATATYPE> void map(scc::sc_register_w_storage<DATATYPE>& reg, std::uint64_t offset, ::pci::pci_access access, bool sync) {
+    template <typename DATATYPE>
+    void map(scc::sc_register_w_storage<DATATYPE>& reg, std::uint64_t offset, ::pci::pci_access access, bool sync) {
         addResource(reg.r, offset);
         reg.r.enable_side_effect = false;
-        if((access&::pci::PCI_ACCESS_READ) == 0)
-            reg.r.set_read_cb([](scc::sc_register<DATATYPE> const&, DATATYPE &, sc_core::sc_time &){return false;});
-        if((access&::pci::PCI_ACCESS_WRITE) == 0)
-            reg.r.set_write_cb([](scc::sc_register<DATATYPE>&, DATATYPE const &, sc_core::sc_time &){return false;});
+        if((access & ::pci::PCI_ACCESS_READ) == 0)
+            reg.r.set_read_cb([](scc::sc_register<DATATYPE> const&, DATATYPE&, sc_core::sc_time&) { return false; });
+        if((access & ::pci::PCI_ACCESS_WRITE) == 0)
+            reg.r.set_write_cb([](scc::sc_register<DATATYPE>&, DATATYPE const&, sc_core::sc_time&) { return false; });
     }
 
     template <typename T>

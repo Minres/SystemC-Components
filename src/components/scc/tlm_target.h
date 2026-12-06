@@ -201,46 +201,46 @@ void scc::tlm_target<BUSWIDTH, ADDR_UNIT_BITWIDTH>::b_tranport_cb(tlm::tlm_gener
         uint64_t base = 0;
         std::tie(ra, base) = socket_map.getEntry(gp.get_address());
         gp.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
-        if(ra && len <= ra->size()){ // access size is larger or equal our resource
+        if(ra && len <= ra->size()) { // access size is larger or equal our resource
             gp.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
             switch(gp.get_command()) {
-                case tlm::TLM_READ_COMMAND:
-                    if(ra->read(data_start, len, gp.get_address() + offset - base, delay))
-                        gp.set_response_status(tlm::TLM_OK_RESPONSE);
-                    break;
-                case tlm::TLM_WRITE_COMMAND:
-                    if(ra->write(data_start, len, gp.get_address() + offset - base, delay))
-                        gp.set_response_status(tlm::TLM_OK_RESPONSE);
-                    break;
-                case tlm::TLM_IGNORE_COMMAND:
-                    break;
+            case tlm::TLM_READ_COMMAND:
+                if(ra->read(data_start, len, gp.get_address() + offset - base, delay))
+                    gp.set_response_status(tlm::TLM_OK_RESPONSE);
+                break;
+            case tlm::TLM_WRITE_COMMAND:
+                if(ra->write(data_start, len, gp.get_address() + offset - base, delay))
+                    gp.set_response_status(tlm::TLM_OK_RESPONSE);
+                break;
+            case tlm::TLM_IGNORE_COMMAND:
+                break;
             }
         } else { // unroll the access accross several registers
-            bool hit=false;
+            bool hit = false;
             for(auto addr_offset = 0; addr_offset < len; ++addr_offset) {
                 std::tie(ra, base) = socket_map.getEntry(gp.get_address() + addr_offset);
                 if(ra) {
-                    hit=true;
+                    hit = true;
                     auto remaining_len = len - addr_offset;
-                    auto acc_len = ra->size()>remaining_len?remaining_len:ra->size();
+                    auto acc_len = ra->size() > remaining_len ? remaining_len : ra->size();
                     switch(gp.get_command()) {
                     case tlm::TLM_READ_COMMAND:
-                        if(ra->read(data_start+addr_offset, acc_len, gp.get_address() + addr_offset + offset - base, delay))
+                        if(ra->read(data_start + addr_offset, acc_len, gp.get_address() + addr_offset + offset - base, delay))
                             gp.set_response_status(tlm::TLM_OK_RESPONSE);
                         break;
                     case tlm::TLM_WRITE_COMMAND:
-                        if(ra->write(data_start+addr_offset, acc_len, gp.get_address()+ addr_offset + offset - base, delay))
+                        if(ra->write(data_start + addr_offset, acc_len, gp.get_address() + addr_offset + offset - base, delay))
                             gp.set_response_status(tlm::TLM_OK_RESPONSE);
                         break;
                     case tlm::TLM_IGNORE_COMMAND:
                         break;
                     }
-                    addr_offset+=ra->size()-1;
+                    addr_offset += ra->size() - 1;
                 }
             }
             if(!hit)
                 gp.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
-        }   
+        }
         current_payload = nullptr;
     }
     delay += clk;
@@ -271,7 +271,7 @@ unsigned int scc::tlm_target<BUSWIDTH, ADDR_UNIT_BITWIDTH>::tranport_dbg_cb(tlm:
             }
             return 0;
         }
-    assert( gp.get_byte_enable_ptr() == nullptr && gp.get_data_length() == gp.get_streaming_width());
+    assert(gp.get_byte_enable_ptr() == nullptr && gp.get_data_length() == gp.get_streaming_width());
     gp.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
     auto data_start = gp.get_data_ptr();
     auto len = gp.get_data_length();
@@ -279,40 +279,40 @@ unsigned int scc::tlm_target<BUSWIDTH, ADDR_UNIT_BITWIDTH>::tranport_dbg_cb(tlm:
     uint64_t base = 0;
     std::tie(ra, base) = socket_map.getEntry(gp.get_address());
     if(ra && len <= ra->size()) // access size is larger or equal our resource
-            switch(gp.get_command()) {
-            case tlm::TLM_READ_COMMAND:
-                if(ra->read_dbg(data_start, len, gp.get_address() - base))
-                    gp.set_response_status(tlm::TLM_OK_RESPONSE);
-                break;
-            case tlm::TLM_WRITE_COMMAND:
-                if(ra->write_dbg(data_start, len, gp.get_address() - base))
-                    gp.set_response_status(tlm::TLM_OK_RESPONSE);
-                break;
-            case tlm::TLM_IGNORE_COMMAND:
-                break;
-            }
+        switch(gp.get_command()) {
+        case tlm::TLM_READ_COMMAND:
+            if(ra->read_dbg(data_start, len, gp.get_address() - base))
+                gp.set_response_status(tlm::TLM_OK_RESPONSE);
+            break;
+        case tlm::TLM_WRITE_COMMAND:
+            if(ra->write_dbg(data_start, len, gp.get_address() - base))
+                gp.set_response_status(tlm::TLM_OK_RESPONSE);
+            break;
+        case tlm::TLM_IGNORE_COMMAND:
+            break;
+        }
     else { // unroll the access accross several registers
         for(auto addr_offset = 0; addr_offset < len; ++addr_offset) {
             std::tie(ra, base) = socket_map.getEntry(gp.get_address() + addr_offset);
             if(ra) {
                 auto remaining_len = len - addr_offset;
-                auto acc_len = ra->size()>remaining_len?remaining_len:ra->size();
+                auto acc_len = ra->size() > remaining_len ? remaining_len : ra->size();
                 switch(gp.get_command()) {
                 case tlm::TLM_READ_COMMAND:
-                    if(ra->read_dbg(data_start+addr_offset, acc_len, gp.get_address() - base))
+                    if(ra->read_dbg(data_start + addr_offset, acc_len, gp.get_address() - base))
                         gp.set_response_status(tlm::TLM_OK_RESPONSE);
                     break;
                 case tlm::TLM_WRITE_COMMAND:
-                    if(ra->write_dbg(data_start+addr_offset, acc_len, gp.get_address() - base))
+                    if(ra->write_dbg(data_start + addr_offset, acc_len, gp.get_address() - base))
                         gp.set_response_status(tlm::TLM_OK_RESPONSE);
                     break;
                 case tlm::TLM_IGNORE_COMMAND:
                     break;
                 }
-                addr_offset+=ra->size()-1;
+                addr_offset += ra->size() - 1;
             }
         }
-    }   
+    }
     return gp.get_data_length();
 }
 

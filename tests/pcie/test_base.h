@@ -60,7 +60,9 @@ protected:
 public:
     SC_HAS_PROCESS(test_base);
     explicit test_base(const sc_core::sc_module_name& name)
-    : component(name), m_reset("reset"), m_clock("clock", 100 * scc::pcie::details::MHz) {
+    : component(name)
+    , m_reset("reset")
+    , m_clock("clock", 100 * scc::pcie::details::MHz) {
         m_reset.rst.bind(rst);
         clk.bind(m_clock.clk);
         SC_THREAD(run);

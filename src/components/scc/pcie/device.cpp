@@ -67,7 +67,6 @@ configuration_registers::configuration_registers(const ::pci::pci_config& cfg, b
     map(pci_min_grant, 0x3e, ::pci::PCI_ACCESS_READ_WRITE, false);
     map(pci_max_latency, 0x3f, ::pci::PCI_ACCESS_READ_WRITE, false);
     map(pcie_xcap, 0x100, ::pci::PCI_ACCESS_READ, false);
-
 }
 
 capability::capability(const std::string& nm, ::pci::pci_cap_id id)

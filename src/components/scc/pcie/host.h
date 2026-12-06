@@ -144,11 +144,13 @@ protected:
     //! Remove a device BAR mapping and invalidate its cached DMI grants.
     virtual void pci_bar_unmap(const ::pci::pci_initiator_socket& socket, int barno) override;
     //! Return a direct system-memory pointer for the requested access, or nullptr.
-    virtual void* pci_dma_ptr(const ::pci::pci_initiator_socket& socket, ::pci::pci_access rw, std::uint64_t addr, std::uint64_t size) override;
+    virtual void* pci_dma_ptr(const ::pci::pci_initiator_socket& socket, ::pci::pci_access rw, std::uint64_t addr,
+                              std::uint64_t size) override;
     //! Read system memory for a device; blocking DMA requires an SC_THREAD context.
     virtual bool pci_dma_read(const ::pci::pci_initiator_socket& socket, std::uint64_t addr, std::uint64_t size, void* data) override;
     //! Write system memory for a device; blocking DMA requires an SC_THREAD context.
-    virtual bool pci_dma_write(const ::pci::pci_initiator_socket& socket, std::uint64_t addr, std::uint64_t size, const void* data) override;
+    virtual bool pci_dma_write(const ::pci::pci_initiator_socket& socket, std::uint64_t addr, std::uint64_t size,
+                               const void* data) override;
     //! Forward a device legacy interrupt after applying PCI pin swizzling.
     virtual void pci_interrupt(const ::pci::pci_initiator_socket& socket, ::pci::pci_irq irq, bool state) override;
     //! Translate a BAR-relative invalidation into the CPU-visible address space.

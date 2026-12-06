@@ -532,9 +532,8 @@ public:
         pcie_device.pci_command.v = scc::pci::device::PCI_COMMAND_NO_IRQ;
         pcie_write_cfg(0, 0x4, std::uint8_t{0xff});
         CHECK((pcie_device.pci_command.v) ==
-              (scc::pci::device::PCI_COMMAND_NO_IRQ | scc::pci::device::PCI_COMMAND_IO |
-               scc::pci::device::PCI_COMMAND_MMIO | scc::pci::device::PCI_COMMAND_BUS_MASTER |
-               scc::pci::device::PCI_COMMAND_PARITY));
+              (scc::pci::device::PCI_COMMAND_NO_IRQ | scc::pci::device::PCI_COMMAND_IO | scc::pci::device::PCI_COMMAND_MMIO |
+               scc::pci::device::PCI_COMMAND_BUS_MASTER | scc::pci::device::PCI_COMMAND_PARITY));
 
         const auto class_code = pcie_device.pci_class.v;
         pcie_device.set_big_endian();

@@ -86,9 +86,9 @@ public:
     //! \brief the reset value
     cci::cci_param<DATATYPE> res_val;
     //! \brief the SW read mask
-    cci::cci_param<DATATYPE>  rdmask;
+    cci::cci_param<DATATYPE> rdmask;
     //! \brief the SW write mask
-    cci::cci_param<DATATYPE>  wrmask;
+    cci::cci_param<DATATYPE> wrmask;
     /**
      * @fn  sc_register(sc_core::sc_module_name, DATATYPE&, const DATATYPE, resetable&,
      * DATATYPE=get_max_uval<DATATYPE>(), DATATYPE=get_max_uval<DATATYPE>())
@@ -367,8 +367,7 @@ template <typename DATATYPE> struct sc_register_w_storage {
     sc_register_w_storage(sc_core::sc_module_name nm, const DATATYPE reset_val, resetable& owner,
                           DATATYPE rdmask = impl::get_max_uval<DATATYPE>(), DATATYPE wrmask = impl::get_max_uval<DATATYPE>())
     : v(reset_val)
-    , r(nm, v, reset_val, owner, rdmask, wrmask) {
-    }
+    , r(nm, v, reset_val, owner, rdmask, wrmask) {}
 };
 
 /**

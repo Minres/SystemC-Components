@@ -106,9 +106,8 @@ struct tlm_sbi {
     tlm_sbi(tlm_sbi&&) = default;
 
     tlm_sbi();
-    tlm_sbi(bool debug, bool nodmi, bool sync, bool insn, bool excl, bool lock,
-            bool secure, std::uint64_t atype = SBI_ATYPE_UX, std::uint64_t cpu = 0,
-            std::uint64_t privilege = SBI_PRIVILEGE_NONE, std::uint64_t asid = SBI_ASID_GLOBAL);
+    tlm_sbi(bool debug, bool nodmi, bool sync, bool insn, bool excl, bool lock, bool secure, std::uint64_t atype = SBI_ATYPE_UX,
+            std::uint64_t cpu = 0, std::uint64_t privilege = SBI_PRIVILEGE_NONE, std::uint64_t asid = SBI_ASID_GLOBAL);
 
     void copy(const tlm_sbi& other);
 
@@ -136,23 +135,16 @@ inline tlm_sbi tlm_sbi::operator|(const tlm_sbi& other) const {
 }
 
 inline bool tlm_sbi::operator==(const tlm_sbi& other) const {
-    return is_debug == other.is_debug && is_nodmi == other.is_nodmi &&
-           is_sync == other.is_sync && is_insn == other.is_insn &&
-           is_excl == other.is_excl && is_lock == other.is_lock &&
-           is_secure == other.is_secure && atype == other.atype &&
-           cpuid == other.cpuid && privilege == other.privilege &&
-           asid == other.asid;
+    return is_debug == other.is_debug && is_nodmi == other.is_nodmi && is_sync == other.is_sync && is_insn == other.is_insn &&
+           is_excl == other.is_excl && is_lock == other.is_lock && is_secure == other.is_secure && atype == other.atype &&
+           cpuid == other.cpuid && privilege == other.privilege && asid == other.asid;
 }
 
-inline bool tlm_sbi::operator!=(const tlm_sbi& other) const {
-    return !operator==(other);
-}
+inline bool tlm_sbi::operator!=(const tlm_sbi& other) const { return !operator==(other); }
 
 std::string tlm_sbi_to_str(const tlm_sbi& sbi);
 
-inline std::ostream& operator<<(std::ostream& os, const tlm_sbi& sbi) {
-    return os << tlm_sbi_to_str(sbi);
-}
+inline std::ostream& operator<<(std::ostream& os, const tlm_sbi& sbi) { return os << tlm_sbi_to_str(sbi); }
 
 extern const tlm_sbi SBI_NONE;
 extern const tlm_sbi SBI_DEBUG;
@@ -165,20 +157,13 @@ extern const tlm_sbi SBI_SECURE;
 extern const tlm_sbi SBI_TRANSLATED;
 extern const tlm_sbi SBI_TR_REQ;
 
-inline tlm_sbi sbi_cpuid(std::uint64_t cpu) {
-    return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, cpu);
-}
+inline tlm_sbi sbi_cpuid(std::uint64_t cpu) { return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, cpu); }
 
-inline tlm_sbi sbi_privilege(std::uint64_t lvl) {
-    return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, 0, lvl);
-}
+inline tlm_sbi sbi_privilege(std::uint64_t lvl) { return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, 0, lvl); }
 
-inline tlm_sbi sbi_asid(std::uint64_t id) {
-    return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, id);
-}
+inline tlm_sbi sbi_asid(std::uint64_t id) { return tlm_sbi(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, id); }
 
-class sbiext : public tlm::tlm_extension<sbiext>, public tlm_sbi
-{
+class sbiext : public tlm::tlm_extension<sbiext>, public tlm_sbi {
 public:
     sbiext() = default;
 
@@ -186,79 +171,43 @@ public:
     virtual void copy_from(const tlm::tlm_extension_base& ext) override;
 };
 
-inline bool tx_has_sbi(const tlm::tlm_generic_payload& tx) {
-    return tx.get_extension<sbiext>() != nullptr;
-}
+inline bool tx_has_sbi(const tlm::tlm_generic_payload& tx) { return tx.get_extension<sbiext>() != nullptr; }
 
-inline const tlm_sbi& tx_get_sbi(const tlm::tlm_generic_payload& tx) {
-    return tx_has_sbi(tx) ? *tx.get_extension<sbiext>() : SBI_NONE;
-}
+inline const tlm_sbi& tx_get_sbi(const tlm::tlm_generic_payload& tx) { return tx_has_sbi(tx) ? *tx.get_extension<sbiext>() : SBI_NONE; }
 
-inline bool tx_is_debug(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_debug;
-}
+inline bool tx_is_debug(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_debug; }
 
-inline bool tx_is_nodmi(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_nodmi;
-}
+inline bool tx_is_nodmi(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_nodmi; }
 
-inline bool tx_is_sync(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_sync;
-}
+inline bool tx_is_sync(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_sync; }
 
-inline bool tx_is_insn(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_insn;
-}
+inline bool tx_is_insn(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_insn; }
 
-inline bool tx_is_excl(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_excl;
-}
+inline bool tx_is_excl(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_excl; }
 
-inline bool tx_is_lock(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_lock;
-}
+inline bool tx_is_lock(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_lock; }
 
-inline bool tx_is_secure(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).is_secure;
-}
+inline bool tx_is_secure(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).is_secure; }
 
-inline std::uint64_t tx_atype(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).atype;
-}
+inline std::uint64_t tx_atype(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).atype; }
 
-inline bool tx_is_translated(const tlm::tlm_generic_payload& tx) {
-    return tx_atype(tx) == SBI_ATYPE_TX;
-}
+inline bool tx_is_translated(const tlm::tlm_generic_payload& tx) { return tx_atype(tx) == SBI_ATYPE_TX; }
 
-inline bool tx_is_tr_req(const tlm::tlm_generic_payload& tx) {
-    return tx_atype(tx) == SBI_ATYPE_RQ;
-}
+inline bool tx_is_tr_req(const tlm::tlm_generic_payload& tx) { return tx_atype(tx) == SBI_ATYPE_RQ; }
 
-inline std::uint64_t tx_cpuid(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).cpuid;
-}
+inline std::uint64_t tx_cpuid(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).cpuid; }
 
-inline std::uint64_t tx_privilege(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).privilege;
-}
+inline std::uint64_t tx_privilege(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).privilege; }
 
-inline std::uint64_t tx_asid(const tlm::tlm_generic_payload& tx) {
-    return tx_get_sbi(tx).asid;
-}
+inline std::uint64_t tx_asid(const tlm::tlm_generic_payload& tx) { return tx_get_sbi(tx).asid; }
 
 void tx_set_sbi(tlm::tlm_generic_payload& tx, const tlm_sbi& info);
 
-inline void tx_set_cpuid(tlm::tlm_generic_payload& tx, std::uint64_t id) {
-    tx_set_sbi(tx, sbi_cpuid(id));
-}
+inline void tx_set_cpuid(tlm::tlm_generic_payload& tx, std::uint64_t id) { tx_set_sbi(tx, sbi_cpuid(id)); }
 
-inline void tx_set_privilege(tlm::tlm_generic_payload& tx, std::uint64_t lvl) {
-    tx_set_sbi(tx, sbi_privilege(lvl));
-}
+inline void tx_set_privilege(tlm::tlm_generic_payload& tx, std::uint64_t lvl) { tx_set_sbi(tx, sbi_privilege(lvl)); }
 
-inline void tx_set_asid(tlm::tlm_generic_payload& tx, std::uint64_t asid) {
-    tx_set_sbi(tx, sbi_asid(asid));
-}
+inline void tx_set_asid(tlm::tlm_generic_payload& tx, std::uint64_t asid) { tx_set_sbi(tx, sbi_asid(asid)); }
 
 inline void tx_reset(tlm::tlm_generic_payload& tx) {
     tx.set_dmi_allowed(false);

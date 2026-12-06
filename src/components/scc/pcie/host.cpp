@@ -97,15 +97,25 @@ host::host(const sc_core::sc_module_name& nm, bool express, std::size_t mmio_por
     }
 }
 
-void host::cfg_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_CFG); }
-unsigned int host::cfg_transport_dbg(tlm::tlm_generic_payload& tx) { return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_CFG); }
+void host::cfg_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
+    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_CFG);
+}
+unsigned int host::cfg_transport_dbg(tlm::tlm_generic_payload& tx) {
+    return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_CFG);
+}
 bool host::cfg_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_CFG); }
 
-void host::mmio_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_MMIO); }
-unsigned int host::mmio_transport_dbg(tlm::tlm_generic_payload& tx) { return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_MMIO); }
+void host::mmio_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
+    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_MMIO);
+}
+unsigned int host::mmio_transport_dbg(tlm::tlm_generic_payload& tx) {
+    return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_MMIO);
+}
 bool host::mmio_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_MMIO); }
 
-void host::io_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_IO); }
+void host::io_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
+    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_IO);
+}
 unsigned int host::io_transport_dbg(tlm::tlm_generic_payload& tx) { return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_IO); }
 bool host::io_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_IO); }
 
@@ -289,7 +299,8 @@ void* host::pci_dma_ptr(const ::pci::pci_initiator_socket& socket, ::pci::pci_ac
     return pcie::details::dmi_check_access(dmi, access) && mem.inside(dmi) ? pcie::details::dmi_get_ptr(dmi, addr) : nullptr;
 }
 
-bool host::dma_transport(const ::pci::pci_initiator_socket& socket, tlm::tlm_command command, std::uint64_t addr, std::uint64_t size, void* data) {
+bool host::dma_transport(const ::pci::pci_initiator_socket& socket, tlm::tlm_command command, std::uint64_t addr, std::uint64_t size,
+                         void* data) {
     if(!data || !size || size > UINT_MAX || addr > pcie::details::U64_MAX - (size - 1))
         return false;
     SCC_PCIE_ERROR_ON(!is_thread(), "non-debug DMA access outside SC_THREAD forbidden");

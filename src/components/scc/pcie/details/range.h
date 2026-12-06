@@ -12,10 +12,10 @@
 #ifndef SCC_PCIE_DETAILS_RANGE_H
 #define SCC_PCIE_DETAILS_RANGE_H
 
-#include <systemc>
-#include <tlm>
 #include "scc/pcie/details/types.h"
 #include <limits>
+#include <systemc>
+#include <tlm>
 
 namespace scc::pcie::details {
 

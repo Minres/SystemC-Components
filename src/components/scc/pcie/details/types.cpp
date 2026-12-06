@@ -18,9 +18,9 @@ std::istream& operator>>(std::istream& is, endianess& endian) {
     is >> str;
     str = util::str_tolower(str);
 
-    if (str == "big")
+    if(str == "big")
         endian = ENDIAN_BIG;
-    else if (str == "little")
+    else if(str == "little")
         endian = ENDIAN_LITTLE;
     else
         endian = ENDIAN_UNKNOWN;
@@ -29,7 +29,7 @@ std::istream& operator>>(std::istream& is, endianess& endian) {
 }
 
 std::ostream& operator<<(std::ostream& os, endianess e) {
-    switch (e) {
+    switch(e) {
     case ENDIAN_LITTLE:
         return os << "little";
     case ENDIAN_BIG:
@@ -42,21 +42,21 @@ std::ostream& operator<<(std::ostream& os, endianess e) {
 std::istream& operator>>(std::istream& is, alignment& a) {
     std::string s;
     is >> s;
-    if (s.empty()) {
+    if(s.empty()) {
         a = PCIE_ALIGN_NONE;
         return is;
     }
 
     char* endp;
     std::uint64_t val = strtoull(s.c_str(), &endp, 0);
-    if (val == 0) {
+    if(val == 0) {
         a = PCIE_ALIGN_NONE;
         return is;
     }
 
     a = (alignment)ctz(val);
 
-    switch (*endp) {
+    switch(*endp) {
     case 'k':
     case 'K':
         a = (alignment)(a + 10);
@@ -78,13 +78,13 @@ std::istream& operator>>(std::istream& is, alignment& a) {
 }
 
 std::ostream& operator<<(std::ostream& os, alignment a) {
-    if (a == PCIE_ALIGN_NONE)
+    if(a == PCIE_ALIGN_NONE)
         return os << "unaligned";
-    if (a >= 30)
+    if(a >= 30)
         return os << (1ull << (a - 30)) << "G";
-    if (a >= 20)
+    if(a >= 20)
         return os << (1ull << (a - 20)) << "M";
-    if (a >= 10)
+    if(a >= 10)
         return os << (1ull << (a - 10)) << "k";
     return os << (1ull << a);
 }

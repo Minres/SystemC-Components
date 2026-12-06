@@ -14,10 +14,10 @@
 
 #include "scc/pcie/details/range.h"
 #include "scc/pcie/details/register.h"
-#include "scc/pcie/details/types.h"
 #include "scc/pcie/details/tlm_dmi_cache.h"
 #include "scc/pcie/details/tlm_exmon.h"
 #include "scc/pcie/details/tlm_sbi.h"
+#include "scc/pcie/details/types.h"
 #include <pci/pci.h>
 #include <scc/utilities.h>
 #include <systemc>

@@ -204,8 +204,8 @@ template <typename T> struct pcie_enum_cci_converter {
 } // namespace scc::pcie::details
 
 CCI_OPEN_NAMESPACE_
-template <> struct cci_value_converter<scc::pcie::details::endianess> : scc::pcie::details::pcie_enum_cci_converter<scc::pcie::details::endianess> {};
+template <>
+struct cci_value_converter<scc::pcie::details::endianess> : scc::pcie::details::pcie_enum_cci_converter<scc::pcie::details::endianess> {};
 CCI_CLOSE_NAMESPACE_
-
 
 #endif
