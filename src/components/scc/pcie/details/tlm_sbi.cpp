@@ -9,7 +9,8 @@
  *                                                                            *
  ******************************************************************************/
 
-#include "scc/pcie/details/tlm_sbi.h"
+#include "tlm_sbi.h"
+#include "types.h"
 
 namespace scc::pcie::details {
 

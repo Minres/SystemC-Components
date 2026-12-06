@@ -12,7 +12,7 @@
 #ifndef SCC_PCIE_DETAILS_RANGE_H
 #define SCC_PCIE_DETAILS_RANGE_H
 
-#include "scc/pcie/details/types.h"
+#include "types.h"
 #include <limits>
 #include <systemc>
 #include <tlm>

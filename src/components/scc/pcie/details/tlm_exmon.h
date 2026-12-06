@@ -12,13 +12,9 @@
 #ifndef SCC_PCIE_DETAILS_TLM_EXMON_H
 #define SCC_PCIE_DETAILS_TLM_EXMON_H
 
-#include "scc/pcie/details/range.h"
-#include "scc/pcie/details/types.h"
+#include "range.h"
 #include <systemc>
 #include <tlm>
-
-#include "scc/pcie/details/tlm_dmi_cache.h"
-#include "scc/pcie/details/tlm_sbi.h"
 
 namespace scc::pcie::details {
 

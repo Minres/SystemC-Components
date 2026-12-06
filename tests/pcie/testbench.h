@@ -12,6 +12,7 @@
 #ifndef SCC_TEST_PCIE_CATCH2_TESTBENCH_H
 #define SCC_TEST_PCIE_CATCH2_TESTBENCH_H
 
+#include "register_target.h"
 #include "test_base.h"
 #include <scc/router.h>
 #include <tlm/scc/signal_target_mixin.h>
@@ -133,9 +134,12 @@ public:
     }
 
     ::pci::pci_target_socket pci_in;
-    scc::pcie::details::reg<std::uint32_t> test_reg;
-    scc::pcie::details::reg<std::uint32_t> test_reg_io;
-    scc::pcie::details::reg<std::uint32_t, 3> config_array;
+    scc::sc_register_w_storage<std::uint32_t> test_reg;
+    scc::sc_register_w_storage<std::uint32_t> test_reg_io;
+    std::array<scc::sc_register_w_storage<std::uint32_t>, 3> config_array;
+    std::array<scc::sc_register_w_storage<std::uint32_t>, 3> config_array_bank1;
+    static constexpr unsigned config_bank1_as = 0x100;
+    std::uint32_t initial_test_reg = 0;
 
     void write_test_reg_io(std::uint32_t val) {
         if(val == 0x1234)
@@ -149,14 +153,23 @@ public:
     , bar4()
     , bar4_in("bar4_in")
     , pci_in("PCI_IN")
-    , test_reg(::pci::PCI_AS_BAR0, "TEST_REG", TEST_REG_OFFSET, 1234)
-    , test_reg_io(::pci::PCI_AS_BAR2, "TEST_REG_IO", TEST_REG_IO_OFF, 0x1234)
-    , config_array(::pci::PCI_AS_BAR0, "CONFIG_ARRAY", 0x20, {10, 20, 30}) {
-        test_reg.allow_read_write();
-        test_reg.sync_always();
-        test_reg_io.allow_read_write();
-        test_reg_io.sync_always();
-        test_reg_io.on_write(&pcie_test_device::write_test_reg_io);
+    , test_reg("TEST_REG", 1234, *this)
+    , test_reg_io("TEST_REG_IO", 0x1234, *this)
+    , config_array{{{"CONFIG_ARRAY_0", 10, *this}, {"CONFIG_ARRAY_1", 20, *this}, {"CONFIG_ARRAY_2", 30, *this}}}
+    , config_array_bank1{{{"CONFIG_ARRAY_BANK1_0", config_array[0].r.res_val.get_value(), *this},
+                          {"CONFIG_ARRAY_BANK1_1", config_array[1].r.res_val.get_value(), *this},
+                          {"CONFIG_ARRAY_BANK1_2", config_array[2].r.res_val.get_value(), *this}}} {
+        add_register(test_reg, TEST_REG_OFFSET, ::pci::PCI_AS_BAR0, ::pci::PCI_ACCESS_READ_WRITE, true, true);
+        add_register(test_reg_io, TEST_REG_IO_OFF, ::pci::PCI_AS_BAR2, ::pci::PCI_ACCESS_READ_WRITE, true, true);
+        for(std::size_t i = 0; i < config_array.size(); ++i) {
+            add_register(config_array[i], 0x20 + i * 4, ::pci::PCI_AS_BAR0);
+            add_register(config_array_bank1[i], 0x20 + i * 4, config_bank1_as);
+        }
+        initial_test_reg = test_reg.v;
+        test_reg_io.r.set_write_cb([this](auto&, const auto& value) {
+            write_test_reg_io(value);
+            return true;
+        });
         pci_declare_bar(2, MMAP_PCI_IO_SIZE, ::pci::PCI_BAR_IO);
         pci_declare_bar(3, MMAP_PCI_MSIX_TABLE_SIZE, ::pci::PCI_BAR_MMIO);
         pci_declare_bar(4, MMAP_PCI_MMIO_SIZE, ::pci::PCI_BAR_MMIO | ::pci::PCI_BAR_PREFETCH | ::pci::PCI_BAR_64);
@@ -168,38 +181,69 @@ public:
         pci_declare_msix_cap(3, TEST_MSIX_NVEC, TEST_MSIX_TBL_OFFSET);
     }
 
+    unsigned int receive(tlm::tlm_generic_payload& tx, const scc::pcie::details::tlm_sbi& info, unsigned int as) override {
+        // Bank selection belongs to this test device, not the register type.
+        if(as == ::pci::PCI_AS_BAR0 && info.cpuid == 1 && tx.get_address() >= 0x20 && tx.get_address() < 0x2c &&
+           tx.get_data_length() <= 0x2c - tx.get_address())
+            as = config_bank1_as;
+        return device::receive(tx, info, as);
+    }
+
     virtual ~pcie_test_device() = default;
 };
 
-class native_register_target : public scc::pcie::details::component {
-    void b_transport_cb(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
-        scc::pcie::details::component::b_transport(tx, delay, scc::pcie::details::PCIE_AS_DEFAULT);
-    }
-    unsigned int debug_cb(tlm::tlm_generic_payload& tx) {
-        return scc::pcie::details::component::transport_dbg(tx, scc::pcie::details::PCIE_AS_DEFAULT);
-    }
-    bool dmi_cb(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) {
-        return target_get_direct_mem_ptr(tx, dmi, scc::pcie::details::PCIE_AS_DEFAULT);
-    }
-
+class native_register_target : public pcie_test_support::register_target {
 public:
-    tlm_utils::simple_target_socket<native_register_target> in;
-    scc::pcie::details::reg<std::uint32_t> value;
+    scc::sc_register_w_storage<std::uint32_t> value;
+    scc::sc_register_w_storage<std::uint32_t> readonly;
+    scc::sc_register_w_storage<std::uint64_t> wide;
+    scc::sc_register_w_storage<std::uint32_t> global;
+    unsigned writes = 0;
     std::array<std::uint8_t, 64> memory{};
     int last_cpu = -1;
     bool last_debug = false;
+    int nested_cpu = -1, restored_cpu = -1;
+    bool nested_debug = false, restored_debug = false, nested_ok = false;
     explicit native_register_target(const sc_core::sc_module_name& nm)
-    : scc::pcie::details::component(nm)
-    , in("in")
-    , value("VALUE", 0, 0x1234) {
-        register_target_socket(in, scc::pcie::details::PCIE_AS_DEFAULT);
-        in.register_b_transport(this, &native_register_target::b_transport_cb);
-        in.register_transport_dbg(this, &native_register_target::debug_cb);
-        in.register_get_direct_mem_ptr(this, &native_register_target::dmi_cb);
-        value.on_write([this](std::uint32_t data) {
+    : pcie_test_support::register_target(nm)
+    , value("VALUE", 0x1234, *this)
+    , readonly("READONLY", 0x89abcdef, *this)
+    , wide("WIDE", 0x1122334455667788ull, *this)
+    , global("GLOBAL", 0xabcdef01, *this) {
+        add_register(value, 0);
+        add_register(readonly, 8, scc::pcie::details::PCIE_AS_DEFAULT, ::pci::PCI_ACCESS_READ);
+        add_register(wide, 0x10);
+        add_register(global, 0x20, scc::pcie::details::PCIE_AS_GLOBAL);
+        install_value_callback();
+    }
+
+    void install_nested_callback() {
+        readonly.r.set_read_cb([this](const auto& reg, auto& data) {
+            nested_cpu = current_cpu();
+            nested_debug = in_debug_transaction();
+            data = reg.get();
+            return true;
+        });
+        value.r.set_write_cb([this](auto& reg, const auto& data) {
+            std::uint32_t readback = 0;
+            tlm::tlm_generic_payload nested;
+            scc::pcie::details::tx_setup(nested, tlm::TLM_READ_COMMAND, 8, &readback, sizeof(readback));
+            scc::pcie::details::tx_set_sbi(nested, scc::pcie::details::sbi_cpuid(9));
+            nested_ok = in.get_base_export()->transport_dbg(nested) == sizeof(readback) && nested.is_response_ok();
+            restored_cpu = current_cpu();
+            restored_debug = in_debug_transaction();
+            reg = data;
+            return true;
+        });
+    }
+
+    void install_value_callback() {
+        value.r.set_write_cb([this](auto& reg, const std::uint32_t& data) {
+            ++writes;
             last_cpu = current_cpu();
             last_debug = in_debug_transaction();
-            value = data;
+            reg = data;
+            return true;
         });
     }
 };
@@ -222,6 +266,7 @@ public:
     tlm::tlm_dmi mmio_dmi;
     bool mmio_dmi_valid = false;
     unsigned mmio_invalidations = 0;
+    sc_dt::uint64 last_invalidation_start = 0, last_invalidation_end = 0;
 
     sc_core::sc_vector<::tlm::scc::tlm_signal_bool_in> irq_in{"irq_in", 4};
     std::array<bool, 4> irq_state{};
@@ -271,6 +316,8 @@ public:
 
     void invalidate_mmio_dmi(sc_dt::uint64 start, sc_dt::uint64 end) {
         ++mmio_invalidations;
+        last_invalidation_start = start;
+        last_invalidation_end = end;
         if(mmio_dmi_valid && start <= mmio_dmi.get_end_address() && end >= mmio_dmi.get_start_address())
             mmio_dmi_valid = false;
     }
@@ -318,7 +365,8 @@ public:
         auto broker = cci::cci_get_global_broker(cci::cci_originator("pcie_catch2"));
         broker.set_preset_cci_value("pcie.other_device.endian", cci::cci_value("little"));
         broker.set_preset_cci_value("pcie.other_device.TEST_REG.reset_value", cci::cci_value(4321u));
-        broker.set_preset_cci_value("pcie.other_device.CONFIG_ARRAY.reset_value", cci::cci_value(std::vector<std::uint32_t>{7, 8, 9}));
+        for(unsigned i = 0; i < 3; ++i)
+            broker.set_preset_cci_value("pcie.other_device.CONFIG_ARRAY_" + std::to_string(i) + ".reset_value", cci::cci_value(7u + i));
         broker.set_preset_cci_value("pcie.other_device.pci_cache_line.reset_value", cci::cci_value(std::uint8_t{0x20}));
         return "pcie";
     }
@@ -495,10 +543,11 @@ public:
 
     void test_cci_configuration() {
         CHECK((other_device.endian.get_value()) == (scc::pcie::details::ENDIAN_LITTLE));
-        CHECK((static_cast<std::uint32_t>(other_device.test_reg)) == (4321u));
-        CHECK((other_device.config_array[0]) == (7u));
-        CHECK((other_device.config_array[1]) == (8u));
-        CHECK((other_device.config_array[2]) == (9u));
+        CHECK((static_cast<std::uint32_t>(other_device.test_reg.v)) == (4321u));
+        CHECK(other_device.initial_test_reg == 4321u);
+        CHECK((other_device.config_array[0].v) == (7u));
+        CHECK((other_device.config_array[1].v) == (8u));
+        CHECK((other_device.config_array[2].v) == (9u));
         auto broker = cci::cci_get_broker();
         auto reset_value = broker.get_param_handle("pcie.other_device.TEST_REG.reset_value");
         REQUIRE(reset_value.is_valid());
@@ -506,10 +555,9 @@ public:
         CHECK((reset_value.get_cci_value().get<std::uint32_t>()) == (4321u));
 
         // Native register storage remains independently writable and banked.
-        other_device.config_array.set_banked();
-        other_device.config_array.bank(1, 1) = 99;
-        CHECK((other_device.config_array.bank(1, 1)) == (99u));
-        CHECK((other_device.config_array.bank(0, 1)) == (8u));
+        other_device.config_array_bank1[1].v = 99;
+        CHECK((other_device.config_array_bank1[1].v) == (99u));
+        CHECK((other_device.config_array[1].v) == (8u));
     }
 
     void test_configuration_target() {
@@ -570,16 +618,16 @@ public:
     }
 
     void test_reset() {
-        pcie_device.test_reg = 55;
-        pcie_device.test_reg_io = 66;
-        other_device.test_reg = 1;
-        other_device.config_array[0] = 1;
+        pcie_device.test_reg.v = 55;
+        pcie_device.test_reg_io.v = 66;
+        other_device.test_reg.v = 1;
+        other_device.config_array[0].v = 1;
         pulse_reset();
-        CHECK((static_cast<std::uint32_t>(other_device.test_reg)) == (4321u));
-        CHECK((other_device.config_array[0]) == (7u));
-        CHECK((other_device.config_array.bank(1, 1)) == (8u));
-        CHECK((static_cast<std::uint32_t>(pcie_device.test_reg)) == (1234u));
-        CHECK((static_cast<std::uint32_t>(pcie_device.test_reg_io)) == (0x1234u));
+        CHECK((static_cast<std::uint32_t>(other_device.test_reg.v)) == (4321u));
+        CHECK((other_device.config_array[0].v) == (7u));
+        CHECK((other_device.config_array_bank1[1].v) == (8u));
+        CHECK((static_cast<std::uint32_t>(pcie_device.test_reg.v)) == (1234u));
+        CHECK((static_cast<std::uint32_t>(pcie_device.test_reg_io.v)) == (0x1234u));
 
         write_reset(true);
         auto release_reset = sc_core::sc_spawn([this] {
@@ -607,25 +655,27 @@ public:
         const std::uint64_t addr = MMAP_PCI_MSI_ADDR + DMA_OFFSET;
         std::uint32_t value = 0x12345678, readback = 0;
         const auto start = sc_core::sc_time_stamp();
+        const auto transports = dma_transports;
+        const auto queries = dma_dmi_queries;
         REQUIRE(pcie_device.pci_dma_write(addr, sizeof(value), &value));
         CHECK((dma_cpuid) == (0));
         REQUIRE(other_device.pci_dma_read(addr, sizeof(readback), &readback));
         CHECK((dma_cpuid) == (15));
         CHECK((readback) == (value));
         CHECK((sc_core::sc_time_stamp() - start) >= (clock_cycles(2)));
-        CHECK((dma_transports) == (2u));
+        CHECK((dma_transports - transports) == (2u));
 
         dma_dmi_enabled = true;
         CHECK((pcie_device.pci_dma_ptr(::pci::PCI_ACCESS_READ_WRITE, addr, sizeof(value))) == (dma_memory.data()));
         CHECK((other_device.pci_dma_ptr(::pci::PCI_ACCESS_READ, addr, sizeof(value))) == (dma_memory.data()));
-        CHECK((dma_dmi_queries) == (1u));
+        CHECK((dma_dmi_queries - queries) == (1u));
         value = 0x87654321;
         REQUIRE(pcie_device.pci_dma_write(addr, sizeof(value), &value));
         REQUIRE(other_device.pci_dma_read(addr, sizeof(readback), &readback));
         CHECK((readback) == (value));
         {
             INFO("cached DMA unexpectedly used b_transport");
-            CHECK((dma_transports) == (2u));
+            CHECK((dma_transports - transports) == (2u));
         }
 
         dma_dmi_enabled = false;
@@ -635,9 +685,218 @@ public:
         CHECK((dma_cpuid) == (15));
         {
             INFO("DMA used invalidated DMI");
-            CHECK((dma_transports) == (3u));
+            CHECK((dma_transports - transports) == (3u));
         }
         CHECK((pcie_device.pci_dma_ptr(::pci::PCI_ACCESS_READ_WRITE, addr, sizeof(value))) == (nullptr));
+    }
+
+    void test_concurrent_dma_timing() {
+        struct quantum_guard {
+            sc_core::sc_time previous = tlm::tlm_global_quantum::instance().get();
+            ~quantum_guard() { tlm::tlm_global_quantum::instance().set(previous); }
+        } guard;
+        tlm::tlm_global_quantum::instance().set(clock_cycles(3));
+        dma_dmi_enabled = false;
+        msi->invalidate_direct_mem_ptr(DMA_OFFSET, DMA_OFFSET + dma_memory.size() - 1);
+        const std::uint32_t pattern = 0x78563412;
+        std::memcpy(dma_memory.data(), &pattern, sizeof(pattern));
+        const auto address = MMAP_PCI_MSI_ADDR + DMA_OFFSET;
+        std::array<bool, 2> ok{{true, true}};
+        std::array<sc_core::sc_time, 2> elapsed;
+        sc_core::sc_event ready;
+        sc_core::sc_join join;
+        const auto start = sc_core::sc_time_stamp();
+        const auto transports = dma_transports;
+        join.add_process(sc_core::sc_spawn([&] {
+            for(unsigned i = 0; i < 3; ++i) {
+                std::uint32_t data = 0;
+                ok[0] &= pcie_device.pci_dma_read(address, sizeof(data), &data) && data == pattern;
+                if(i == 0) {
+                    ready.notify(sc_core::SC_ZERO_TIME);
+                    wait(sc_core::sc_time(1, sc_core::SC_NS));
+                }
+            }
+            elapsed[0] = sc_core::sc_time_stamp() - start;
+        }));
+        join.add_process(sc_core::sc_spawn([&] {
+            wait(ready);
+            for(unsigned i = 0; i < 3; ++i) {
+                std::uint32_t data = 0;
+                ok[1] &= other_device.pci_dma_read(address, sizeof(data), &data) && data == pattern;
+            }
+            elapsed[1] = sc_core::sc_time_stamp() - start;
+        }));
+        join.wait();
+        CHECK(ok[0]);
+        CHECK(ok[1]);
+        CHECK(dma_transports - transports == 6);
+        CHECK(elapsed[0] == clock_cycles(3) + sc_core::sc_time(1, sc_core::SC_NS));
+        CHECK(elapsed[1] == clock_cycles(3));
+    }
+
+    void test_nested_debug_context() {
+        native_target.install_nested_callback();
+        std::uint32_t value = 0x76543210;
+        tlm::tlm_generic_payload tx;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x30000, &value, sizeof(value));
+        scc::pcie::details::tx_set_sbi(tx, scc::pcie::details::sbi_cpuid(7));
+        const auto before = sc_core::sc_time_stamp();
+        REQUIRE(mmio->transport_dbg(tx) == sizeof(value));
+        CHECK(native_target.nested_ok);
+        CHECK(native_target.nested_cpu == 9);
+        CHECK(native_target.nested_debug);
+        CHECK(native_target.restored_cpu == 7);
+        CHECK(native_target.restored_debug);
+        CHECK(sc_core::sc_time_stamp() == before);
+        REQUIRE(writew(mmio, 0x30000, value) == tlm::TLM_OK_RESPONSE);
+        CHECK(native_target.nested_ok);
+        CHECK(native_target.restored_cpu == 0);
+        CHECK_FALSE(native_target.restored_debug);
+        native_target.install_value_callback();
+    }
+
+    void test_host_transport_boundaries() {
+        tlm::tlm_generic_payload tx;
+        std::uint32_t value = 0;
+        sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_READ_COMMAND, 0, &value, 0);
+        pcie_root.cfg_in.get_base_export()->b_transport(tx, delay);
+        CHECK(tx.get_response_status() == tlm::TLM_COMMAND_ERROR_RESPONSE);
+
+        // The host must wait for both a running clock and reset deassertion.
+        const auto period = clock_cycle();
+        set_clock_period(sc_core::SC_ZERO_TIME);
+        wait(clk.value_changed_event());
+        wait(sc_core::SC_ZERO_TIME);
+        bool completed = false;
+        auto worker = sc_core::sc_spawn([&] {
+            scc::pcie::details::tx_setup(tx, tlm::TLM_READ_COMMAND, 0, &value, sizeof(value));
+            pcie_root.cfg_in.get_base_export()->b_transport(tx, delay);
+            completed = true;
+        });
+        wait(sc_core::sc_time(1, sc_core::SC_NS));
+        CHECK_FALSE(completed);
+        write_reset(true);
+        set_clock_period(period);
+        wait(clk.value_changed_event());
+        wait(sc_core::sc_time(1, sc_core::SC_NS));
+        CHECK_FALSE(completed);
+        write_reset(false);
+        wait(worker.terminated_event());
+        CHECK(completed);
+        CHECK(tx.is_response_ok());
+
+        pcie_write_cfg(0, PCI_COMMAND_OFFSET, std::uint16_t{2});
+        pcie_write_cfg(0, PCI_BAR5_OFFSET, std::uint32_t{0});
+        pcie_write_cfg(0, PCI_BAR4_OFFSET, std::uint32_t{MMAP_PCI_MMIO_ADDR});
+        REQUIRE(lookup_mmio_dmi(MMAP_PCI_MMIO_ADDR, 4) == pcie_device.bar4);
+        pcie_device.bar4_in->invalidate_direct_mem_ptr(0x40, 0x4f);
+        CHECK(last_invalidation_start == MMAP_PCI_MMIO_ADDR + 0x40);
+        CHECK(last_invalidation_end == MMAP_PCI_MMIO_ADDR + 0x4f);
+
+        // A timed register callback is consumed exactly once at the PCI boundary.
+        pcie_write_cfg(0, PCI_COMMAND_OFFSET, std::uint16_t{3});
+        pcie_write_cfg(0, PCI_BAR2_OFFSET, std::uint32_t{MMAP_PCI_IO_ADDR | ::pci::PCI_BAR_IO});
+        pcie_device.test_reg_io.r.set_write_cb([](auto& reg, const auto& data, sc_core::sc_time& delay) {
+            reg = data;
+            delay += sc_core::sc_time(3, sc_core::SC_NS);
+            return true;
+        });
+        const auto before = sc_core::sc_time_stamp();
+        CHECK(writew(io, MMAP_PCI_IO_ADDR + TEST_REG_IO_OFF, std::uint32_t{0x4321}) == tlm::TLM_OK_RESPONSE);
+        CHECK(sc_core::sc_time_stamp() - before == sc_core::sc_time(3, sc_core::SC_NS));
+        CHECK(pcie_device.test_reg_io.v == 0x4321);
+        pcie_device.test_reg_io.r.set_write_cb([this](auto&, const auto& data) {
+            pcie_device.write_test_reg_io(data);
+            return true;
+        });
+    }
+
+    void test_native_register_access() {
+        native_target.read_latency = 0;
+        native_target.write_latency = 0;
+        native_target.set_little_endian();
+        native_target.value.v = 0x11223344;
+        std::uint8_t byte = 0;
+        REQUIRE(readw(mmio, 0x30001, byte) == tlm::TLM_OK_RESPONSE);
+        CHECK(byte == 0x33);
+        REQUIRE(writew(mmio, 0x30002, std::uint8_t{0xaa}) == tlm::TLM_OK_RESPONSE);
+        CHECK(native_target.value.v == 0x11aa3344);
+
+        native_target.set_big_endian();
+        REQUIRE(readw(mmio, 0x30001, byte) == tlm::TLM_OK_RESPONSE);
+        CHECK(byte == 0xaa);
+        REQUIRE(writew(mmio, 0x30000, std::uint8_t{0x5c}) == tlm::TLM_OK_RESPONSE);
+        CHECK(native_target.value.v == 0x5caa3344);
+        REQUIRE(readw(mmio, 0x30011, byte) == tlm::TLM_OK_RESPONSE);
+        CHECK(byte == 0x22);
+        REQUIRE(writew(mmio, 0x30016, std::uint8_t{0x99}) == tlm::TLM_OK_RESPONSE);
+        CHECK(native_target.wide.v == 0x1122334455669988ull);
+        native_target.set_little_endian();
+
+        tlm::tlm_generic_payload tx;
+        byte = 0xee;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x30001, &byte, 1);
+        const auto before = sc_core::sc_time_stamp();
+        auto writes = native_target.writes;
+        REQUIRE(mmio->transport_dbg(tx) == 1);
+        CHECK(tx.is_response_ok());
+        CHECK(native_target.value.v == 0x5caaee44);
+        CHECK(native_target.writes == writes + 1);
+        CHECK(native_target.last_debug);
+
+        native_target.value.r.enable_side_effect = false;
+        byte = 0xdd;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x30002, &byte, 1);
+        writes = native_target.writes;
+        REQUIRE(mmio->transport_dbg(tx) == 1);
+        CHECK(native_target.value.v == 0x5cddee44);
+        CHECK(native_target.writes == writes);
+        byte = 0;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_READ_COMMAND, 0x30002, &byte, 1);
+        REQUIRE(mmio->transport_dbg(tx) == 1);
+        CHECK(byte == 0xdd);
+        CHECK(sc_core::sc_time_stamp() == before);
+        native_target.value.r.enable_side_effect = true;
+
+        // Normal accesses enforce the mapping's protection; debug bypasses it.
+        REQUIRE(writew(mmio, 0x30008, std::uint32_t{0}) == tlm::TLM_COMMAND_ERROR_RESPONSE);
+        CHECK(native_target.readonly.v == 0x89abcdef);
+        std::uint32_t value = 0x76543210;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x30008, &value, sizeof(value));
+        REQUIRE(mmio->transport_dbg(tx) == sizeof(value));
+        CHECK(native_target.readonly.v == value);
+        REQUIRE(readw(mmio, 0x30020, value) == tlm::TLM_OK_RESPONSE);
+        CHECK(value == 0xabcdef01); // default-space miss falls back to global
+
+        // A failed native callback reports an error without committing storage.
+        native_target.value.r.set_write_cb([](auto&, const auto&) { return false; });
+        REQUIRE(writew(mmio, 0x30000, std::uint32_t{0}) == tlm::TLM_COMMAND_ERROR_RESPONSE);
+        CHECK(native_target.value.v == 0x5cddee44);
+        native_target.install_value_callback();
+
+        // Model-specific banks use separate native registers and address maps.
+        pcie_device.set_little_endian();
+        value = 99;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x24, &value, sizeof(value));
+        REQUIRE(pcie_device.receive(tx, scc::pcie::details::sbi_cpuid(1), ::pci::PCI_AS_BAR0) == sizeof(value));
+        CHECK(pcie_device.config_array_bank1[1].v == 99);
+        CHECK(pcie_device.config_array[1].v == 20);
+        value = 0xaabbccdd;
+        scc::pcie::details::tx_setup(tx, tlm::TLM_WRITE_COMMAND, 0x23, &value, sizeof(value));
+        REQUIRE(pcie_device.receive(tx, scc::pcie::details::SBI_NONE, ::pci::PCI_AS_BAR0) == sizeof(value));
+        CHECK(pcie_device.config_array[0].v == 0xdd00000a);
+        CHECK(pcie_device.config_array[1].v == 0x00aabbcc);
+        CHECK(pcie_device.config_array_bank1[1].v == 99);
+
+        writes = native_target.writes;
+        pulse_reset();
+        CHECK(native_target.writes == writes);
+        CHECK(native_target.value.v == 0x1234);
+        CHECK(native_target.readonly.v == 0x89abcdef);
+        CHECK(native_target.wide.v == 0x1122334455667788ull);
+        CHECK(pcie_device.config_array[0].v == 10);
+        CHECK(pcie_device.config_array_bank1[1].v == 20);
     }
 
     void test_native_target() {
@@ -698,7 +957,7 @@ public:
         query.set_address(0x30100);
         CHECK_FALSE(mmio->get_direct_mem_ptr(query, dmi));
         pulse_reset();
-        CHECK((static_cast<std::uint32_t>(native_target.value)) == (0x1234u));
+        CHECK((native_target.value.v) == (0x1234u));
     }
 
     void test_general() {

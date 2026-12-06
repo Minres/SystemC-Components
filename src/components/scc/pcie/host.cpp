@@ -11,6 +11,7 @@
 
 #include "host.h"
 #include <scc/report.h>
+#include <scc/utilities.h>
 
 namespace scc {
 namespace pci {
@@ -69,6 +70,7 @@ host::host(const sc_core::sc_module_name& nm, bool express, std::size_t mmio_por
 : pcie::details::component(nm)
 , ::pci::pci_initiator()
 , pcie("pcie", express)
+, allow_dmi("allow_dmi", true)
 , dma_out("dma_out")
 , cfg_in("cfg_in")
 , mmio_in("mmio_in", mmio_ports)
@@ -78,45 +80,86 @@ host::host(const sc_core::sc_module_name& nm, bool express, std::size_t mmio_por
 , irq_b("irq_b")
 , irq_c("irq_c")
 , irq_d("irq_d") {
+    for(auto& target : m_targets)
+        target = std::make_unique<target_state>();
     dma_out.register_invalidate_direct_mem_ptr(this, &host::invalidate_dma_dmi);
-    register_target_socket(cfg_in, ::pci::PCI_AS_CFG);
     cfg_in.register_b_transport(this, &host::cfg_b_transport);
     cfg_in.register_transport_dbg(this, &host::cfg_transport_dbg);
     cfg_in.register_get_direct_mem_ptr(this, &host::cfg_get_dmi);
     for(auto& socket : mmio_in) {
-        register_target_socket(socket, ::pci::PCI_AS_MMIO);
         socket.register_b_transport(this, &host::mmio_b_transport);
         socket.register_transport_dbg(this, &host::mmio_transport_dbg);
         socket.register_get_direct_mem_ptr(this, &host::mmio_get_dmi);
     }
     for(auto& socket : io_in) {
-        register_target_socket(socket, ::pci::PCI_AS_IO);
         socket.register_b_transport(this, &host::io_b_transport);
         socket.register_transport_dbg(this, &host::io_transport_dbg);
         socket.register_get_direct_mem_ptr(this, &host::io_get_dmi);
     }
 }
 
-void host::cfg_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
-    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_CFG);
+sc_core::sc_time& host::local_time() { return m_local_times[sc_core::sc_get_current_process_handle().get_process_object()]; }
+
+bool host::needs_sync() { return is_thread() && local_time() >= tlm::tlm_global_quantum::instance().get(); }
+
+void host::sync() {
+    SCC_PCIE_ERROR_ON(!is_thread(), "attempt to sync outside SC_THREAD");
+    auto& delay = local_time();
+    wait(delay);
+    delay = sc_core::SC_ZERO_TIME;
 }
-unsigned int host::cfg_transport_dbg(tlm::tlm_generic_payload& tx) {
-    return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_CFG);
+
+void host::b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay, unsigned int as) {
+    SCC_PCIE_ERROR_ON(!is_thread(), "b_transport outside SC_THREAD");
+    auto& target = *m_targets.at(as);
+    target.mutex.lock();
+    try {
+        wait_clock_reset();
+        local_time() = delay;
+        tx.set_dmi_allowed(false);
+        if(!tx.get_data_ptr() || !tx.get_data_length())
+            tx.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
+        else if(target.exclusive.update(tx))
+            transport(tx, pcie::details::tx_get_sbi(tx), as);
+        else
+            tx.set_response_status(tlm::TLM_OK_RESPONSE);
+        delay = local_time();
+    } catch(...) {
+        target.mutex.unlock();
+        throw;
+    }
+    target.mutex.unlock();
 }
+
+unsigned int host::transport_dbg(tlm::tlm_generic_payload& tx, unsigned int as) {
+    const auto before = sc_core::sc_time_stamp();
+    const auto bytes = transport(tx, pcie::details::tx_get_sbi(tx) | pcie::details::SBI_DEBUG, as);
+    SCC_PCIE_ERROR_ON(sc_core::sc_time_stamp() != before, "time advance during debug call");
+    return bytes;
+}
+
+bool host::target_get_direct_mem_ptr(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi, unsigned int as) {
+    return allow_dmi && get_direct_mem_ptr(tx, dmi, as) && m_targets.at(as)->exclusive.override_dmi(tx, dmi);
+}
+
+void host::reset() {
+    cfg_in->invalidate_direct_mem_ptr(0, pcie::details::U64_MAX);
+    for(auto& socket : mmio_in)
+        socket->invalidate_direct_mem_ptr(0, pcie::details::U64_MAX);
+    for(auto& socket : io_in)
+        socket->invalidate_direct_mem_ptr(0, pcie::details::U64_MAX);
+}
+
+void host::cfg_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { b_transport(tx, delay, ::pci::PCI_AS_CFG); }
+unsigned int host::cfg_transport_dbg(tlm::tlm_generic_payload& tx) { return transport_dbg(tx, ::pci::PCI_AS_CFG); }
 bool host::cfg_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_CFG); }
 
-void host::mmio_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
-    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_MMIO);
-}
-unsigned int host::mmio_transport_dbg(tlm::tlm_generic_payload& tx) {
-    return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_MMIO);
-}
+void host::mmio_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { b_transport(tx, delay, ::pci::PCI_AS_MMIO); }
+unsigned int host::mmio_transport_dbg(tlm::tlm_generic_payload& tx) { return transport_dbg(tx, ::pci::PCI_AS_MMIO); }
 bool host::mmio_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_MMIO); }
 
-void host::io_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
-    pcie::details::component::b_transport(tx, delay, ::pci::PCI_AS_IO);
-}
-unsigned int host::io_transport_dbg(tlm::tlm_generic_payload& tx) { return pcie::details::component::transport_dbg(tx, ::pci::PCI_AS_IO); }
+void host::io_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { b_transport(tx, delay, ::pci::PCI_AS_IO); }
+unsigned int host::io_transport_dbg(tlm::tlm_generic_payload& tx) { return transport_dbg(tx, ::pci::PCI_AS_IO); }
 bool host::io_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return target_get_direct_mem_ptr(tx, dmi, ::pci::PCI_AS_IO); }
 
 host::~host() {
@@ -131,8 +174,10 @@ const char* host::kind() const {
 }
 
 unsigned int host::transport(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& sideband, unsigned int space) {
-    if(tx.get_command() == tlm::TLM_IGNORE_COMMAND)
+    if((!tx.is_read() && !tx.is_write()) || !tx.get_data_ptr() || !tx.get_data_length()) {
+        tx.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
         return 0;
+    }
 
     std::uint64_t size = tx.get_data_length();
 
@@ -277,10 +322,7 @@ void host::pci_bar_unmap(const ::pci::pci_initiator_socket& socket, int barno) {
     }
 }
 
-void host::invalidate_dma_dmi(sc_dt::uint64 start, sc_dt::uint64 end) {
-    m_dma_dmi_cache.invalidate(start, end);
-    invalidate_dmi(start, end);
-}
+void host::invalidate_dma_dmi(sc_dt::uint64 start, sc_dt::uint64 end) { m_dma_dmi_cache.invalidate(start, end); }
 
 void* host::pci_dma_ptr(const ::pci::pci_initiator_socket& socket, ::pci::pci_access rw, std::uint64_t addr, std::uint64_t size) {
     if(!allow_dmi || !size || size > UINT_MAX || addr > pcie::details::U64_MAX - (size - 1))
@@ -435,7 +477,7 @@ void host::invalidate_dmi_mapping(const pci_mapping& m, std::uint64_t start, std
         end = m.addr.length() - 1;
 
     start += m.addr.start;
-    end += m.addr.end;
+    end += m.addr.start;
 
     if(start <= m.addr.start && end >= m.addr.end)
         m.dmi = false;

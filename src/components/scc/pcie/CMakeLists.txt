@@ -6,7 +6,7 @@
 
 add_library(scc-pcie
     details/component.cpp
-    details/register.cpp
+    details/register_map.cpp
     details/types.cpp
     device.cpp
     host.cpp

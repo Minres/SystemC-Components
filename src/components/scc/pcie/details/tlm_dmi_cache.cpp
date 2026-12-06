@@ -9,7 +9,7 @@
  *                                                                            *
  ******************************************************************************/
 
-#include "scc/pcie/details/tlm_dmi_cache.h"
+#include "tlm_dmi_cache.h"
 
 namespace scc::pcie::details {
 using namespace pci;

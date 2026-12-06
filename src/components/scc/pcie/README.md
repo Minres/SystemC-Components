@@ -19,8 +19,10 @@ PCI Express configuration addressing. Register, socket, clock/reset,
 CCI configuration and logging support are included locally; unrelated protocol
 implementations are excluded. Log messages use SCC's native reporting macros.
 
-Shared register, component, and TLM support lives in `details/`, in the
-`scc::pcie::details` namespace.
+Component and TLM support lives in `details/`, in the
+`scc::pcie::details` namespace. Registers use native `scc::sc_register<T>`
+objects, usually with `scc::sc_register_w_storage<T>` providing their storage.
+The extracted `reg<>`, `reg_base`, and `reg_bank` types have been removed.
 
 Include the models with:
 
@@ -57,8 +59,9 @@ Component `clk` inputs are `sc_core::sc_in<sc_core::sc_time>` ports. Bind them
 to an `sc_core::sc_signal<sc_core::sc_time>` carrying the clock period, or to
 the test clock helper's `clk` signal. For example, `device.clk(clock.clk)`.
 `SC_ZERO_TIME` stops the clock. Signal updates take effect through SystemC's
-update phase and refresh DMI latencies and clock/reset waiters. Clock periods
-can be traced using SystemC's standard signal tracing.
+update phase and wake clock/reset waiters. BAR DMI latencies come from the
+downstream target. Clock periods can be traced using SystemC's standard signal
+tracing.
 
 The host's `irq_a` through `irq_d` outputs use
 `tlm::scc::tlm_signal_bool_out`. Bind each to a compatible TLM signal target
@@ -94,44 +97,103 @@ host creates 256 entries and treats unbound or stubbed entries as absent devices
 The indexed `pci_bind` and `pci_stub` helpers resolve vector elements directly.
 
 Configuration settings use `cci::cci_param` and the application's CCI broker.
-Standard TLM sockets use their component's DMI settings.
-The extracted property and broker implementations are no longer used.
+The host's `allow_dmi` parameter controls CPU DMI grants and cached DMA.
+PCI target sockets retain their own `allow_dmi` parameter. The extracted
+property and broker implementations are no longer used.
 
-Register initial values are configured with `<register>.reset_value`: a scalar
-for a single register, or a CCI list for a register array. These parameters are
-read and locked during construction. Runtime register storage remains writable,
-and reset restores the configured initial values in every bank. For example,
-preset `pcie.other_device.CONFIG_ARRAY.reset_value` to `[7, 8, 9]` before creating
-the model to configure a three-element register array.
+Register initial values are configured with `<register>.reset_value`. Each
+array element is a separate native SCC register with its own scalar parameter.
+For example, preset `pcie.other_device.CONFIG_ARRAY_1.reset_value` to `8` before
+creating the model. The PCI BAR configuration registers use
+`pci_bars_0.reset_value` through `pci_bars_5.reset_value`; the former list-valued
+`pci_bars.reset_value` and `CONFIG_ARRAY.reset_value` parameters are removed.
+Reset parameters are read and locked during construction and applied to storage
+when the register is mapped. Reset restores those values without invoking
+software read/write callbacks.
+
+Derived devices declare native registers with the component as their reset
+owner, then map them explicitly, for example:
+
+```cpp
+// Member declaration:
+scc::sc_register_w_storage<std::uint32_t> control;
+
+// Constructor initializer:
+// , control("CONTROL", 0, *this)
+
+// Constructor body:
+add_register(control, 0x10, ::pci::PCI_AS_BAR0);
+control.r.set_write_cb([](auto& reg, const auto& value) {
+    reg = value; // Native callbacks explicitly commit writes.
+    return true;
+});
+```
+
+Internal model accesses use `control.v` (or `control.r.get()`/`put()`). The
+optional arguments after the address space select read/write permissions and
+synchronization before reads/writes. For a read-only register, pass
+`::pci::PCI_ACCESS_READ`; masks alone do not reject prohibited accesses.
+
+A non-owning `details::register_map` supplies address decoding, access
+permissions, per-register byte ordering and partial-access staging. Debug
+accesses bypass mapping permissions and use the register's native
+`enableSideEffect` policy. BAR registers default to enabled side effects;
+configuration registers disable them by default. Partial debug reads and writes
+are supported even when side effects are disabled, and debug accesses do not
+advance simulation time. Sideband information is passed explicitly to the
+device's `receive`, `read` and `write` handlers. Unhandled accesses retain the
+global-address-space fallback and then the device's MSI-X/BAR forwarding
+behavior.
+
+Generic CPU banking, strided arrays and the extracted register-policy API are
+not provided by the new register map. Models needing banks select their own
+native register storage and mappings; the PCIe regression demonstrates two
+independent banks and restores both on reset.
 
 The unused extracted TLM probe, memory wrapper, and legacy TLM base socket
 classes have been removed. The regression uses SCC routers and standard
 `tlm_utils` sockets, with standard SystemC signals for clock periods.
 
-`scc::pci::device` inherits directly from `scc::pcie::details::component`. Shared register
-ownership, address-space dispatch, endian/latency settings, and register reset
-handling are implemented by `component`; the former `peripheral` layer has been
-removed.
+`scc::pcie::details::component` is a small `sc_core::sc_module` base providing
+only `clk`, `rst`, clock-period monitoring, reset notification, clock/reset waits
+and clock-cycle utilities. It contains no register banks, target sockets, DMI
+caches, transaction context or annotated timing state.
 
-`component` derives directly from `sc_core::sc_module`, with CCI configuration
-and lifecycle hooks. The extracted command registry and
-command handlers (`reset`, `mmap`, `clist`, `cinfo`, `abort`, and `version`) have
-been removed; reset remains available through the reset signal and `reset()`.
+`scc::pci::device` derives from that base and `scc::resetable`. It owns the native
+register maps, endian setting and register reset domain. Its `receive` method
+handles register dispatch before MSI-X and BAR forwarding. Register callbacks
+use a transaction-local annotated delay; the device consumes that delay because
+the PCI protocol has no delay return argument. Configuration-register accesses
+likewise synchronize their explicit delay rather than shared process state.
+
+`scc::pci::host` owns its CPU target callbacks, per-address-space serialization
+and exclusive monitors, CPU DMI forwarding and the separate system-memory DMA
+DMI cache. Annotated DMA time is tracked independently for each calling SystemC
+process. Blocking accesses wait for a running clock and reset deassertion;
+debug accesses do not wait. Reset invalidates upstream CPU DMI grants.
+
+The generic native-register target used by the regression lives in
+`tests/pcie/register_target.{h,cpp}` and is not installed with the library. It
+supplies the test target's configurable read/write latency, CPU/debug callback
+context (including nested debug calls), explicit memory DMI mappings and
+clock-dependent DMI latency updates. The simulation harness still uses the
+small clock/reset base.
+
+Used parameter paths remain unchanged, including `device.endian`, native
+register parameters, `host.allow_dmi` and PCI socket `allow_dmi`. Unused inherited
+parameters have been removed from the production models: host `endian`, device
+`allow_dmi`, and host/device `read_latency` and `write_latency`. The latter two
+parameters now belong only to the generic regression target. The unused
+component session hooks, generic transaction-accessor API, register-target DMI
+mapping API and three-argument constructor have also been removed.
 
 The PCI host exposes `cfg_in` as `tlm_utils::simple_target_socket<host>` and
 `mmio_in`/`io_in` as `sc_core::sc_vector` collections of those sockets. Each vector
 has one port by default; the host constructor's `mmio_ports` and `io_ports`
 arguments select their sizes. Bind each initialized port during elaboration.
-These standard sockets use the component's DMI settings.
+These standard sockets use the host's `allow_dmi` setting.
 
-Components using standard target sockets register them with
-`register_target_socket(socket, address_space)` during construction. Their
-callbacks forward to `component::b_transport`, `component::transport_dbg`, and
-`target_get_direct_mem_ptr`, passing the same address space. Component callbacks
-handle transaction context, clock/reset waits, timing, exclusive accesses, and
-DMI mapping/invalidation.
-
-The obsolete custom TLM initiator/target sockets, their stubs, their width
-adapter, and the separate TLM host base class are removed. `component` owns
-process-local transaction context, timing, and the shared `allow_dmi` setting,
-and manages the standard target sockets directly.
+The host registers callbacks directly on its standard target sockets. Generic
+register-target transport is confined to test support. The extracted command
+registry, custom TLM sockets, separate TLM host base and `peripheral` layer remain
+removed.

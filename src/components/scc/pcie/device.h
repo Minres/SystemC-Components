@@ -12,22 +12,22 @@
 #ifndef SCC_PCIE_PCI_DEVICE_H
 #define SCC_PCIE_PCI_DEVICE_H
 
-#include "scc/pcie/details/component.h"
-#include "scc/pcie/details/range.h"
-#include "scc/pcie/details/types.h"
+#include "details/component.h"
+#include "details/range.h"
+#include "details/register_map.h"
+#include "details/tlm_sbi.h"
+#include "details/types.h"
 #include <array>
 #include <cstring>
 #include <memory>
+#include <pci/pci.h>
 #include <scc/register.h>
 #include <scc/tlm_target.h>
 #include <scc/utilities.h>
 #include <systemc>
 #include <tlm>
 #include <tlm_utils/simple_initiator_socket.h>
-
-#include "pci/pci.h"
-#include "scc/pcie/details/tlm_dmi_cache.h"
-#include "scc/pcie/details/tlm_sbi.h"
+#include <unordered_map>
 
 namespace scc {
 namespace pci {
@@ -172,17 +172,10 @@ struct cap_pcie : capability {
 
 /** Configuration-space register bank dispatched through the SCC TLM target. */
 class configuration_registers : public scc::tlm_target<64>, public scc::resetable {
-    struct entry {
-        scc::resource_access_if* reg;
-        std::uint64_t offset;
-        ::pci::pci_access access;
-        bool sync;
-        std::function<void(std::uint8_t*)> peek;
-    };
     sc_core::sc_time m_clock = sc_core::SC_ZERO_TIME;
-    cci::cci_param<std::vector<std::uint32_t>> m_bar_reset_value;
+    pcie::details::register_map m_registers;
+    unsigned int access(tlm::tlm_generic_payload& tx, bool debug, sc_core::sc_time& delay);
     std::vector<std::shared_ptr<void>> m_cap_registers;
-    std::function<void()> m_sync;
     std::function<bool()> m_big_endian;
     bool m_bypass_cfgro = false;
 
@@ -206,16 +199,13 @@ public:
     scc::sc_register_w_storage<std::uint8_t> pci_max_latency;
     scc::sc_register_w_storage<std::uint32_t> pcie_xcap;
 
-    configuration_registers(const ::pci::pci_config& config, bool pcie, std::function<void()> sync, std::function<bool()> big_endian);
+    configuration_registers(const ::pci::pci_config& config, bool pcie, std::function<bool()> big_endian);
 
     template <typename DATATYPE>
     void map(scc::sc_register_w_storage<DATATYPE>& reg, std::uint64_t offset, ::pci::pci_access access, bool sync) {
         addResource(reg.r, offset);
         reg.r.enable_side_effect = false;
-        if((access & ::pci::PCI_ACCESS_READ) == 0)
-            reg.r.set_read_cb([](scc::sc_register<DATATYPE> const&, DATATYPE&, sc_core::sc_time&) { return false; });
-        if((access & ::pci::PCI_ACCESS_WRITE) == 0)
-            reg.r.set_write_cb([](scc::sc_register<DATATYPE>&, DATATYPE const&, sc_core::sc_time&) { return false; });
+        m_registers.add(reg.r, offset, access, false, sync);
     }
 
     template <typename T>
@@ -227,6 +217,13 @@ public:
         return result;
     }
 
+    void b_tranport_cb(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) override;
+    unsigned int tranport_dbg_cb(tlm::tlm_generic_payload& tx) override;
+    void reset_start() override {
+        _in_reset = true;
+        m_registers.reset();
+    }
+    void reset_stop() override { _in_reset = false; }
     void reset() {
         reset_start();
         reset_stop();
@@ -254,13 +251,32 @@ public:
  *
  * @see host
  */
-class device : public pcie::details::component, public ::pci::pci_target {
+class device : public pcie::details::component, public scc::resetable, public ::pci::pci_target {
     friend struct capability;
     friend struct cap_pm;
     friend struct cap_msi;
     friend struct cap_msix;
 
+    std::unordered_map<unsigned int, pcie::details::register_map> m_registers;
+    unsigned int forward_to_regs(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& info, unsigned int as,
+                                 sc_core::sc_time& delay);
+
 public:
+    cci::cci_param<pcie::details::endianess> endian;
+    void set_little_endian() { endian = pcie::details::ENDIAN_LITTLE; }
+    void set_big_endian() { endian = pcie::details::ENDIAN_BIG; }
+    bool is_big_endian() const { return endian.get_value() == pcie::details::ENDIAN_BIG; }
+
+    template <typename T>
+    void add_register(scc::sc_register_w_storage<T>& reg, std::uint64_t offset, unsigned int as = pcie::details::PCIE_AS_DEFAULT,
+                      ::pci::pci_access access = ::pci::PCI_ACCESS_READ_WRITE, bool sync_read = false, bool sync_write = false) {
+        m_registers[as].add(reg.r, offset, access, sync_read, sync_write);
+    }
+    bool has_registers(unsigned int as) const;
+    virtual unsigned int receive(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& info, unsigned int as);
+    void reset_start() override;
+    void reset_stop() override { _in_reset = false; }
+
     //! Bits in the standard PCI command register.
     enum pci_command_bits : std::uint16_t {
         PCI_COMMAND_IO = pcie::details::bit(0),
@@ -434,11 +450,11 @@ protected:
     void invalidate_bar_dmi(int barno, sc_dt::uint64 start, sc_dt::uint64 end);
 
     //! Handle MSI-X structures before forwarding to the BAR target.
-    tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info,
-                                  unsigned int as) override;
+    virtual tlm::tlm_response_status read(const pcie::details::range& addr, void* data, const pcie::details::tlm_sbi& info,
+                                          unsigned int as);
     //! Handle MSI-X structures before forwarding to the BAR target.
-    tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info,
-                                   unsigned int as) override;
+    virtual tlm::tlm_response_status write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info,
+                                           unsigned int as);
 
     void msi_send(unsigned int vector);
     void msi_process();

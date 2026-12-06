@@ -63,3 +63,23 @@ TEST_CASE("SCC configuration target", "[pcie][configuration][cci]") {
     auto& dut = factory::get<pcie_test>();
     dut.run_case([&dut] { dut.test_configuration_target(); });
 }
+
+TEST_CASE("native SCC register accesses and reset", "[pcie][register]") {
+    auto& dut = factory::get<pcie_test>();
+    dut.run_case([&dut] { dut.test_native_register_access(); });
+}
+
+TEST_CASE("concurrent DMA timing", "[pcie][dma][timing]") {
+    auto& dut = factory::get<pcie_test>();
+    dut.run_case([&dut] { dut.test_concurrent_dma_timing(); });
+}
+
+TEST_CASE("nested debug context", "[pcie][register][debug]") {
+    auto& dut = factory::get<pcie_test>();
+    dut.run_case([&dut] { dut.test_nested_debug_context(); });
+}
+
+TEST_CASE("host transport boundaries", "[pcie][clock][dmi]") {
+    auto& dut = factory::get<pcie_test>();
+    dut.run_case([&dut] { dut.test_host_transport_boundaries(); });
+}

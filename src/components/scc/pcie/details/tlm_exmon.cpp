@@ -9,7 +9,9 @@
  *                                                                            *
  ******************************************************************************/
 
-#include "scc/pcie/details/tlm_exmon.h"
+#include "tlm_exmon.h"
+#include "tlm_dmi_cache.h"
+#include "tlm_sbi.h"
 
 namespace scc::pcie::details {
 

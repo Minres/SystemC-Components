@@ -9,7 +9,7 @@
  *                                                                            *
  ******************************************************************************/
 
-#include "scc/pcie/details/types.h"
+#include "types.h"
 
 namespace scc::pcie::details {
 

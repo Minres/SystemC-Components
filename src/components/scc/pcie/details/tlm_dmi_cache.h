@@ -12,8 +12,8 @@
 #ifndef SCC_PCIE_DETAILS_DMI_CACHE_H
 #define SCC_PCIE_DETAILS_DMI_CACHE_H
 
-#include "scc/pcie/details/range.h"
-#include "scc/pcie/details/types.h"
+#include "range.h"
+#include "types.h"
 #include <pci/pci.h>
 #include <systemc>
 #include <tlm>

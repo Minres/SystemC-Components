@@ -12,20 +12,21 @@
 #ifndef SCC_PCIE_GENERIC_PCI_HOST_H
 #define SCC_PCIE_GENERIC_PCI_HOST_H
 
-#include "scc/pcie/details/component.h"
-#include "scc/pcie/details/range.h"
-#include "scc/pcie/details/types.h"
+#include "details/component.h"
+#include "details/range.h"
+#include "details/tlm_dmi_cache.h"
+#include "details/tlm_exmon.h"
+#include "details/tlm_sbi.h"
+#include "details/types.h"
+#include <array>
+#include <memory>
+#include <pci/pci.h>
 #include <systemc>
+#include <tlm/scc/signal_initiator_mixin.h>
 #include <tlm>
 #include <tlm_utils/simple_initiator_socket.h>
 #include <tlm_utils/simple_target_socket.h>
-
-#include "pci/pci.h"
-#include "scc/pcie/details/tlm_dmi_cache.h"
-#include "scc/pcie/details/tlm_sbi.h"
-#include <tlm/scc/signal_initiator_mixin.h>
-#include <tlm_utils/simple_initiator_socket.h>
-#include <tlm_utils/simple_target_socket.h>
+#include <unordered_map>
 
 namespace scc {
 namespace pci {
@@ -65,6 +66,19 @@ private:
     std::vector<pci_mapping> m_map_io;
     pcie::details::tlm_dmi_cache m_dma_dmi_cache;
 
+    struct target_state {
+        sc_core::sc_mutex mutex;
+        pcie::details::tlm_exmon exclusive;
+    };
+    std::array<std::unique_ptr<target_state>, 3> m_targets;
+    std::unordered_map<sc_core::sc_object*, sc_core::sc_time> m_local_times;
+    sc_core::sc_time& local_time();
+    bool needs_sync();
+    void sync();
+    void b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay, unsigned int as);
+    unsigned int transport_dbg(tlm::tlm_generic_payload& tx, unsigned int as);
+    bool target_get_direct_mem_ptr(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi, unsigned int as);
+
     void cfg_b_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay);
     unsigned int cfg_transport_dbg(tlm::tlm_generic_payload& tx);
     bool cfg_get_dmi(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi);
@@ -89,6 +103,8 @@ private:
 public:
     //! Select ECAM configuration addressing when true, or legacy CAM when false.
     cci::cci_param<bool> pcie;
+    cci::cci_param<bool> allow_dmi;
+    void reset() override;
 
     //! DMA and message-signaled interrupt accesses to the system address space.
     tlm_utils::simple_initiator_socket<host> dma_out;
@@ -132,7 +148,7 @@ protected:
     }
 
     //! Translate a TLM access in the selected PCI address space; return bytes transferred.
-    virtual unsigned int transport(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& sideband, unsigned int as) override;
+    virtual unsigned int transport(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& sideband, unsigned int as);
 
     //! Decode a CAM/ECAM access and forward it to the selected function on bus zero.
     virtual void pci_transport_cfg(::pci::pci_payload& tx);
@@ -157,7 +173,7 @@ protected:
     virtual void pci_dmi_invalidate(const ::pci::pci_initiator_socket& socket, int bar, std::uint64_t start, std::uint64_t end) override;
 
     //! Obtain device DMI for a mapped BAR and translate it to PCI bus addresses.
-    virtual bool get_direct_mem_ptr(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi, unsigned int as) override;
+    virtual bool get_direct_mem_ptr(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi, unsigned int as);
 
     //! Invalidate a BAR-relative range in the CPU-visible mapping.
     void invalidate_dmi_mapping(const pci_mapping& m, std::uint64_t start, std::uint64_t end);

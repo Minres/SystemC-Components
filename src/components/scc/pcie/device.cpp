@@ -15,11 +15,8 @@
 namespace scc {
 namespace pci {
 
-configuration_registers::configuration_registers(const ::pci::pci_config& cfg, bool pcie, std::function<void()> sync,
-                                                 std::function<bool()> big_endian)
+configuration_registers::configuration_registers(const ::pci::pci_config& cfg, bool pcie, std::function<bool()> big_endian)
 : scc::tlm_target<64>(m_clock, "cfg_socket")
-, m_bar_reset_value("pci_bars.reset_value", std::vector<std::uint32_t>(::pci::PCI_NUM_BARS), "Register reset values")
-, m_sync(std::move(sync))
 , m_big_endian(std::move(big_endian))
 , pci_vendor_id("pci_vendor_id", cfg.vendor_id, *this)
 , pci_device_id("pci_device_id", cfg.device_id, *this)
@@ -33,12 +30,12 @@ configuration_registers::configuration_registers(const ::pci::pci_config& cfg, b
 , pci_latency_timer("pci_latency_timer", 0, *this)
 , pci_header_type("pci_header_type", 0, *this)
 , pci_bist("pci_bist", 0, *this)
-, pci_bars{{scc::sc_register_w_storage<std::uint32_t>("pci_bars_0", m_bar_reset_value.get_value().at(0), *this),
-            scc::sc_register_w_storage<std::uint32_t>("pci_bars_1", m_bar_reset_value.get_value().at(1), *this),
-            scc::sc_register_w_storage<std::uint32_t>("pci_bars_2", m_bar_reset_value.get_value().at(2), *this),
-            scc::sc_register_w_storage<std::uint32_t>("pci_bars_3", m_bar_reset_value.get_value().at(3), *this),
-            scc::sc_register_w_storage<std::uint32_t>("pci_bars_4", m_bar_reset_value.get_value().at(4), *this),
-            scc::sc_register_w_storage<std::uint32_t>("pci_bars_5", m_bar_reset_value.get_value().at(5), *this)}}
+, pci_bars{{scc::sc_register_w_storage<std::uint32_t>("pci_bars_0", 0, *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_1", 0, *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_2", 0, *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_3", 0, *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_4", 0, *this),
+            scc::sc_register_w_storage<std::uint32_t>("pci_bars_5", 0, *this)}}
 , pci_subvendor_id("pci_subvendor_id", cfg.subvendor_id, *this)
 , pci_subdevice_id("pci_subdevice_id", cfg.subsystem_id, *this)
 , pci_cap_ptr("pci_cap_ptr", 0, *this)
@@ -47,7 +44,6 @@ configuration_registers::configuration_registers(const ::pci::pci_config& cfg, b
 , pci_min_grant("pci_min_grant", ::pci::pci_get_min_grant(cfg), *this)
 , pci_max_latency("pci_max_latency", ::pci::pci_get_max_lat(cfg), *this)
 , pcie_xcap("pcie_xcap", 0, *this) {
-    m_bar_reset_value.lock();
     map(pci_vendor_id, 0x0, ::pci::PCI_ACCESS_READ, false);
     map(pci_device_id, 0x2, ::pci::PCI_ACCESS_READ, false);
     map(pci_command, 0x4, ::pci::PCI_ACCESS_READ_WRITE, true);
@@ -67,6 +63,36 @@ configuration_registers::configuration_registers(const ::pci::pci_config& cfg, b
     map(pci_min_grant, 0x3e, ::pci::PCI_ACCESS_READ_WRITE, false);
     map(pci_max_latency, 0x3f, ::pci::PCI_ACCESS_READ_WRITE, false);
     map(pcie_xcap, 0x100, ::pci::PCI_ACCESS_READ, false);
+}
+
+unsigned int configuration_registers::access(tlm::tlm_generic_payload& tx, bool debug, sc_core::sc_time& delay) {
+    tx.set_dmi_allowed(false);
+    if(tx.get_data_length() > 8 || (tx.get_streaming_width() && tx.get_streaming_width() != tx.get_data_length())) {
+        tx.set_response_status(tlm::TLM_BURST_ERROR_RESPONSE);
+        return 0;
+    }
+    if(tx.get_byte_enable_ptr() || tx.get_byte_enable_length()) {
+        tx.set_response_status(tlm::TLM_BYTE_ENABLE_ERROR_RESPONSE);
+        return 0;
+    }
+    tx.set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
+    const bool swap = m_big_endian() != (pcie::details::host_endian() == pcie::details::ENDIAN_BIG);
+    const auto bytes = m_registers.receive(tx, debug, swap, delay, [&delay] {
+        sc_core::wait(delay);
+        delay = sc_core::SC_ZERO_TIME;
+    });
+    if(tx.get_response_status() == tlm::TLM_INCOMPLETE_RESPONSE)
+        tx.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+    return bytes;
+}
+
+void configuration_registers::b_tranport_cb(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) { access(tx, false, delay); }
+
+unsigned int configuration_registers::tranport_dbg_cb(tlm::tlm_generic_payload& tx) {
+    if(tx.get_command() == tlm::TLM_IGNORE_COMMAND)
+        return scc::tlm_target<64>::tranport_dbg_cb(tx);
+    sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
+    return access(tx, true, delay);
 }
 
 capability::capability(const std::string& nm, ::pci::pci_cap_id id)
@@ -360,10 +386,10 @@ cap_pcie::cap_pcie(const std::string& nm)
 device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 : pcie::details::component(nm)
 , ::pci::pci_target()
+, endian("endian", pcie::details::host_endian())
 , bar_out("bar_out", ::pci::PCI_NUM_BARS)
 , pcie("pcie", cfg.pcie)
-, cfg_regs(
-      cfg, pcie, [this] { sync(); }, [this] { return is_big_endian(); })
+, cfg_regs(cfg, pcie, [this] { return is_big_endian(); })
 , pci_vendor_id(cfg_regs.pci_vendor_id)
 , pci_device_id(cfg_regs.pci_device_id)
 , pci_command(cfg_regs.pci_command)
@@ -441,8 +467,63 @@ device::~device() {
         delete m_msix;
 }
 
+void device::reset_start() {
+    _in_reset = true;
+    for(auto& [_, registers] : m_registers)
+        registers.reset();
+}
+
+bool device::has_registers(unsigned int as) const {
+    auto it = m_registers.find(as);
+    return it != m_registers.end() && !it->second.empty();
+}
+
+unsigned int device::forward_to_regs(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& info, unsigned int as,
+                                     sc_core::sc_time& delay) {
+    unsigned int bytes = 0;
+    auto it = m_registers.find(as);
+    if(it != m_registers.end())
+        bytes = it->second.receive(tx, info.is_debug, endian.get_value() != pcie::details::host_endian(), delay, [&delay] {
+            sc_core::wait(delay);
+            delay = sc_core::SC_ZERO_TIME;
+        });
+    if(as != pcie::details::PCIE_AS_GLOBAL && tx.get_response_status() == tlm::TLM_INCOMPLETE_RESPONSE)
+        bytes += forward_to_regs(tx, info, pcie::details::PCIE_AS_GLOBAL, delay);
+    return bytes;
+}
+
+unsigned int device::receive(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& info, unsigned int as) {
+    if(!tx.get_data_ptr() || !tx.get_data_length() || tx.get_address() > pcie::details::U64_MAX - (tx.get_data_length() - 1)) {
+        tx.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
+        return 0;
+    }
+    if(tx.get_streaming_width() && tx.get_streaming_width() != tx.get_data_length()) {
+        tx.set_response_status(tlm::TLM_BURST_ERROR_RESPONSE);
+        return 0;
+    }
+    if(tx.get_byte_enable_ptr() || tx.get_byte_enable_length()) {
+        tx.set_response_status(tlm::TLM_BYTE_ENABLE_ERROR_RESPONSE);
+        return 0;
+    }
+    if(!tx.is_read() && !tx.is_write()) {
+        tx.set_response_status(tlm::TLM_COMMAND_ERROR_RESPONSE);
+        return 0;
+    }
+    sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
+    const auto bytes = forward_to_regs(tx, info, as, delay);
+    if(!info.is_debug && delay != sc_core::SC_ZERO_TIME)
+        wait(delay); // The PCI protocol has no annotated-delay return argument.
+    if(tx.get_response_status() != tlm::TLM_INCOMPLETE_RESPONSE)
+        return bytes;
+    const pcie::details::range address(tx);
+    auto status = tx.is_read() ? read(address, tx.get_data_ptr(), info, as) : write(address, tx.get_data_ptr(), info, as);
+    tx.set_response_status(status == tlm::TLM_INCOMPLETE_RESPONSE ? tlm::TLM_ADDRESS_ERROR_RESPONSE : status);
+    return tx.is_response_ok() ? tx.get_data_length() : 0;
+}
+
 void device::reset() {
-    pcie::details::component::reset();
+    reset_start();
+    reset_stop();
     cfg_regs.reset();
 
     for(auto& bar : m_bars) {
@@ -450,6 +531,7 @@ void device::reset() {
     }
 
     update_bars();
+    update_irqs();
 
     if(m_msix)
         m_msix->reset();
@@ -569,7 +651,8 @@ bool device::pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci
     const auto barno = tx.space - ::pci::PCI_AS_BAR0;
     const auto& bar = m_bars[barno];
     // Internal registers and MSI-X structures must not be bypassed by DMI.
-    if(!bar.is_prefetch || !bar.size || !bar_out[barno].size() || tx.addr >= bar.size || !get_registers(tx.space).empty() ||
+    if(!bar.is_prefetch || !bar.size || !bar_out[barno].size() || tx.addr >= bar.size ||
+       (has_registers(tx.space) || has_registers(pcie::details::PCIE_AS_GLOBAL)) ||
        (m_msix && (m_msix->tbl_as == tx.space || m_msix->pba_as == tx.space)))
         return false;
 
@@ -626,7 +709,7 @@ tlm::tlm_response_status device::read(const pcie::details::range& addr, void* da
     const auto status = transport_bar(tlm::TLM_READ_COMMAND, addr, data, info, as);
     if(status != tlm::TLM_INCOMPLETE_RESPONSE)
         return status;
-    return pcie::details::component::read(addr, data, info, as);
+    return tlm::TLM_INCOMPLETE_RESPONSE;
 }
 
 tlm::tlm_response_status device::write(const pcie::details::range& addr, const void* data, const pcie::details::tlm_sbi& info,
@@ -638,7 +721,7 @@ tlm::tlm_response_status device::write(const pcie::details::range& addr, const v
     const auto status = transport_bar(tlm::TLM_WRITE_COMMAND, addr, const_cast<void*>(data), info, as);
     if(status != tlm::TLM_INCOMPLETE_RESPONSE)
         return status;
-    return pcie::details::component::write(addr, data, info, as);
+    return tlm::TLM_INCOMPLETE_RESPONSE;
 }
 
 void device::msi_send(unsigned int vector) {

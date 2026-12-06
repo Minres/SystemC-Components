@@ -12,7 +12,6 @@
 #ifndef SCC_PCIE_DETAILS_TLM_SBI_H
 #define SCC_PCIE_DETAILS_TLM_SBI_H
 
-#include "scc/pcie/details/types.h"
 #include <systemc>
 #include <tlm>
 
