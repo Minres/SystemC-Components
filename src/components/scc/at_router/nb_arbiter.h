@@ -72,6 +72,11 @@ struct nb_arbiter : public tlm::tlm_bw_nonblocking_transport_if<typename TYPES::
             trans.set_response_status(tlm::TLM_GENERIC_ERROR_RESPONSE);
             return tlm::TLM_COMPLETED;
         }
+        if(request_in_progress == &trans && (phase == tlm::END_REQ || phase == tlm::BEGIN_RESP)) {
+            request_in_progress = nullptr;
+            request_end_time = sc_core::sc_time_stamp() + t;
+            request_ended.notify(sc_core::SC_ZERO_TIME);
+        }
         if(phase == tlm::BEGIN_RESP) {
             t += sc_core::sc_time_stamp() % get_clk_period();
             auto res = tport[source_by_tx[&trans]].bw->nb_transport_bw(trans, phase, t);
@@ -122,6 +127,9 @@ private:
     unsigned buswidth;
     const std::string name;
     sc_core::sc_event retrigger;
+    tlm_generic_payload* request_in_progress = nullptr;
+    sc_core::sc_time request_end_time;
+    sc_core::sc_event request_ended;
 
     void arbitrate() {
         sc_core::wait(sc_core::SC_ZERO_TIME);
@@ -149,7 +157,18 @@ private:
                         auto trans = a->que.get();
                         source_by_tx[trans.get()] = last_selected;
                         tlm::tlm_phase phase = tlm::BEGIN_REQ;
+                        request_in_progress = trans.get();
                         auto status = iport.fw->nb_transport_fw(*trans, phase, t);
+                        if(status == tlm::TLM_ACCEPTED) {
+                            // The downstream request phase ends on the backward path.
+                            while(request_in_progress) {
+                                sc_core::wait(request_ended);
+                            }
+                            const auto now = sc_core::sc_time_stamp();
+                            t = request_end_time > now ? request_end_time - now : sc_core::SC_ZERO_TIME;
+                        } else {
+                            request_in_progress = nullptr;
+                        }
                         if(clk_period.value() && t.value() % clk_period.value()) {
                             auto cycles = static_cast<unsigned>(t / clk_period);
                             sc_core::wait((cycles + 1) * clk_period);
