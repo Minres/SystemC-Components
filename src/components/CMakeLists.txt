@@ -2,24 +2,24 @@ project(components VERSION ${scc_VERSION} LANGUAGES CXX)
 
 find_package(flatbuffers CONFIG QUIET)
 
-if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
-    add_library(${PROJECT_NAME} scc/at_router/nb_router.cpp scc/nu_router.cpp)
-    add_library(scc::components ALIAS ${PROJECT_NAME})
+add_library(${PROJECT_NAME} scc/clk_rst_gen.cpp)
+add_library(scc::components ALIAS ${PROJECT_NAME})
 
+if(MSVC)
+    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
+elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wno-long-long -pedantic)
+endif()
+target_include_directories(${PROJECT_NAME} PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> # for headers when building
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # for client in install mode
+)
+target_link_libraries(${PROJECT_NAME} PUBLIC scc-sysc scc-util)
+
+if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
+    target_sources(${PROJECT_NAME} PRIVATE scc/at_router/nb_router.cpp scc/nu_router.cpp)
     add_subdirectory(scc/pcie)
     target_link_libraries(${PROJECT_NAME} PUBLIC scc-pcie)
-
-    if(MSVC)
-        target_compile_options(${PROJECT_NAME} PRIVATE /W4)
-    elseif(CMAKE_COMPILER_IS_GNUCC OR CMAKE_COMPILER_IS_GNUCXX)
-        target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wno-long-long -pedantic)
-    endif()
-
-    target_include_directories(${PROJECT_NAME} PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> # for headers when building
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # for client in install mode
-    )
-    target_link_libraries(${PROJECT_NAME} PUBLIC scc-sysc scc-util)
 
     if(TARGET flatbuffers::flatbuffers)
         option(REGENERATE_FB_HEADERS "Enables the update of src/components/scc/tcp4tlm/messages_generated.h by the flatbuffer compiler flatc" OFF)
@@ -46,15 +46,8 @@ if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
             )
         endif()
     endif()
-else()
-    add_library(${PROJECT_NAME} INTERFACE)
-    add_library(scc::${PROJECT_NAME} ALIAS ${PROJECT_NAME})
-    target_include_directories(${PROJECT_NAME} INTERFACE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> # for headers when building
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # for client in install mode
-    )
-    target_link_libraries(${PROJECT_NAME} INTERFACE scc-sysc)
 endif()
+
 set_target_properties(${PROJECT_NAME} PROPERTIES
     # VERSION ${PROJECT_VERSION}
     # FRAMEWORK FALSE
