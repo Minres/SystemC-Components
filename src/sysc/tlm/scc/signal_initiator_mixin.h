@@ -50,27 +50,31 @@ public:
     using BASE_TYPE::bind;
 
     void write_now(tlm_signal_type value) {
-        auto* gp = tlm_signal_gp<tlm_signal_type>::create();
-        gp->set_command(tlm::TLM_WRITE_COMMAND);
-        gp->set_value(value);
-        gp->acquire();
-        tlm::tlm_phase phase{tlm::BEGIN_REQ};
-        sc_core::sc_time delay{sc_core::SC_ZERO_TIME};
-        (*this)->nb_transport_fw(*gp, phase, delay);
-        gp->release();
+        for(int i = 0; i < this->size(); ++i) {
+            auto* gp = tlm_signal_gp<tlm_signal_type>::create();
+            gp->set_command(tlm::TLM_WRITE_COMMAND);
+            gp->set_value(value);
+            gp->acquire();
+            tlm::tlm_phase phase{tlm::BEGIN_REQ};
+            sc_core::sc_time delay{sc_core::SC_ZERO_TIME};
+            (*this)[i]->nb_transport_fw(*gp, phase, delay);
+            gp->release();
+        }
     }
 
     template <typename EXT_TYPE> void write_now(tlm_signal_type value, EXT_TYPE* ext) {
-        auto* gp = tlm_signal_gp<tlm_signal_type>::create();
-        gp->set_command(tlm::TLM_WRITE_COMMAND);
-        gp->set_value(value);
-        if(ext)
-            gp->set_extension(ext);
-        gp->acquire();
-        tlm::tlm_phase phase{tlm::BEGIN_REQ};
-        sc_core::sc_time delay{sc_core::SC_ZERO_TIME};
-        (*this)->nb_transport_fw(*gp, phase, delay);
-        gp->release();
+        for(size_t i = 0; i < this->size(); ++i) {
+            auto* gp = tlm_signal_gp<tlm_signal_type>::create();
+            gp->set_command(tlm::TLM_WRITE_COMMAND);
+            gp->set_value(value);
+            if(ext)
+                gp->set_extension(ext);
+            gp->acquire();
+            tlm::tlm_phase phase{tlm::BEGIN_REQ};
+            sc_core::sc_time delay{sc_core::SC_ZERO_TIME};
+            (*this)->nb_transport_fw(*gp, phase, delay);
+            gp->release();
+        }
     }
 
     /**

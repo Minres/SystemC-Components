@@ -28,7 +28,7 @@ class component : public sc_core::sc_module {
 
 public:
     sc_core::sc_in<sc_core::sc_time> clk;
-    ::tlm::scc::tlm_signal_bool_in rst;
+    tlm::scc::tlm_signal_bool_in rst;
 
     SC_HAS_PROCESS(component);
     explicit component(const sc_core::sc_module_name& name);
