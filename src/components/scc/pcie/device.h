@@ -27,6 +27,7 @@
 #include <systemc>
 #include <tlm>
 #include <tlm_utils/simple_initiator_socket.h>
+#include <tlm_utils/simple_target_socket.h>
 #include <unordered_map>
 
 namespace scc {
@@ -311,6 +312,14 @@ public:
         return pcie ? PCI_STATUS_CAPABILITY_LIST : PCI_STATUS_CAPABILITY_LIST | PCI_STATUS_66MHZ_CAPABLE | PCI_STATUS_FAST_B2B;
     }
 
+    /** Application sends messages here using pci_message_extension and GP bytes.
+     * Native blocking transport only; no debug, DMI, or B/NB conversion. */
+    tlm_utils::simple_target_socket_optional<device> message_in{"message_in"};
+    /** Received messages leave through this optional standard TLM socket. */
+    tlm_utils::simple_initiator_socket_optional<device> message_out{"message_out"};
+    void send_message(::pci::pci_message&, sc_core::sc_time&);
+    void send_message(const ::pci::pci_target_socket&, ::pci::pci_message&, sc_core::sc_time&);
+
     /** Optional downstream sockets, indexed by BAR number (0 through 5).
      * Bind bar_out[n] to a memory or peripheral target. Addresses are relative
      * to the BAR; registers and MSI-X structures are handled internally first.
@@ -438,6 +447,11 @@ protected:
 
     using ::pci::pci_target::pci_interrupt;
 
+    void message_b_transport(tlm::tlm_generic_payload&, sc_core::sc_time&);
+    tlm::tlm_sync_enum message_nb_transport(tlm::tlm_generic_payload&, tlm::tlm_phase&, sc_core::sc_time&);
+    unsigned message_debug(tlm::tlm_generic_payload&);
+    bool message_dmi(tlm::tlm_generic_payload&, tlm::tlm_dmi&);
+    void pci_receive_message(const ::pci::pci_target_socket&, ::pci::pci_message&, sc_core::sc_time&) override;
     //! Translate a PCI payload into the component transaction and register dispatch path.
     virtual void pci_transport(const ::pci::pci_target_socket& socket, ::pci::pci_payload& tx) override;
     //! Forward DMI queries for prefetchable BARs to the bound target.

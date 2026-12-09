@@ -106,6 +106,13 @@ public:
     cci::cci_param<bool> allow_dmi;
     void reset() override;
 
+    /** Application sends messages here using pci_message_extension and GP bytes.
+     * Native blocking transport only; no debug, DMI, or B/NB conversion. */
+    tlm_utils::simple_target_socket_optional<host> message_in{"message_in"};
+    /** Received messages leave through this optional standard TLM socket. */
+    tlm_utils::simple_initiator_socket_optional<host> message_out{"message_out"};
+    void send_message(::pci::pci_message&, sc_core::sc_time&);
+
     //! DMA and message-signaled interrupt accesses to the system address space.
     tlm_utils::simple_initiator_socket<host> dma_out;
     //! CPU configuration accesses, addressed relative to the configuration aperture.
@@ -139,6 +146,12 @@ public:
     virtual const char* kind() const override;
 
 protected:
+    void message_b_transport(tlm::tlm_generic_payload&, sc_core::sc_time&);
+    tlm::tlm_sync_enum message_nb_transport(tlm::tlm_generic_payload&, tlm::tlm_phase&, sc_core::sc_time&);
+    unsigned message_debug(tlm::tlm_generic_payload&);
+    bool message_dmi(tlm::tlm_generic_payload&, tlm::tlm_dmi&);
+    void pci_receive_message(const ::pci::pci_initiator_socket&, ::pci::pci_message&, sc_core::sc_time&) override;
+
     //! Return the device/function index of a socket owned by this host.
     std::uint32_t pci_devno(const ::pci::pci_initiator_socket& socket) const {
         for(std::size_t i = 0; i < pci_out.size(); ++i)
