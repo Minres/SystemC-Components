@@ -419,6 +419,11 @@ device::device(const sc_core::sc_module_name& nm, const ::pci::pci_config& cfg)
 , m_msi_notify("msi_notify")
 , m_msix_notify("msix_notify")
 , m_cfg_out("cfg_out") {
+    message_in.register_b_transport(this, &device::message_b_transport);
+    message_in.register_nb_transport_fw(this, &device::message_nb_transport);
+    message_in.register_transport_dbg(this, &device::message_debug);
+    message_in.register_get_direct_mem_ptr(this, &device::message_dmi);
+
     m_cfg_out.bind(cfg_regs.socket);
     for(int i = 0; i < ::pci::PCI_NUM_BARS; ++i)
         bar_out[i].register_invalidate_direct_mem_ptr(this, &device::invalidate_bar_dmi, i);

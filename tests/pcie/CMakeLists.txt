@@ -2,6 +2,7 @@ project(pcie)
 
 add_executable(${PROJECT_NAME}
     pcie_test.cpp
+    messages_test.cpp
     register_target.cpp
     ${test_util_SOURCE_DIR}/sc_main.cpp
 )

@@ -14,6 +14,7 @@
 #define SCC_PCI_PCI_H
 
 #include "pci_ids.h"
+#include "pci_message.h"
 #include <cci_configuration>
 #include <cstddef>
 #include <cstdint>
@@ -425,6 +426,7 @@ public:
     typedef pci_payload protocol_types;
 
     virtual void pci_transport(pci_payload& tx) = 0;
+    virtual void pci_message_transport(pci_message& msg, sc_core::sc_time&) { msg.status = message_status::unsupported; }
     virtual bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) = 0;
 };
 
@@ -432,6 +434,7 @@ class pci_bw_transport_if : public sc_core::sc_interface {
 public:
     typedef pci_payload protocol_types;
 
+    virtual void pci_message_transport(pci_message& msg, sc_core::sc_time&) { msg.status = message_status::unsupported; }
     virtual void pci_bar_map(const pci_bar& bar) = 0;
     virtual void pci_bar_unmap(int barno) = 0;
     virtual void* pci_dma_ptr(pci_access rw, std::uint64_t addr, std::uint64_t size) = 0;
@@ -505,6 +508,7 @@ private:
         pci_bw_transport(pci_initiator_socket* sock);
 
         virtual ~pci_bw_transport();
+        void pci_message_transport(pci_message&, sc_core::sc_time&) override;
         void pci_bar_map(const pci_bar& bar) override;
         void pci_bar_unmap(int barno) override;
         void* pci_dma_ptr(pci_access rw, std::uint64_t addr, std::uint64_t sz) override;
@@ -520,6 +524,7 @@ public:
     const char* kind() const override { return "scc::pci_initiator_socket"; }
 
     void transport(pci_payload& tx);
+    void transport_message(pci_message&, sc_core::sc_time&);
 };
 
 class pci_target_socket : public pci_base_target_socket {
@@ -530,6 +535,7 @@ private:
         pci_target_socket* socket;
         pci_fw_transport(pci_target_socket* s);
         virtual ~pci_fw_transport();
+        void pci_message_transport(pci_message&, sc_core::sc_time&) override;
         virtual void pci_transport(pci_payload& tx) override;
         virtual bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) override;
     } m_transport;
@@ -588,6 +594,9 @@ public:
     pci_initiator(pci_initiator&&) = delete;
     pci_initiator(const pci_initiator&) = delete;
 
+    virtual void pci_receive_message(const pci_initiator_socket&, pci_message& msg, sc_core::sc_time&) {
+        msg.status = message_status::unsupported;
+    }
     virtual void pci_bar_map(const pci_initiator_socket& socket, const pci_bar& bar) = 0;
 
     virtual void pci_bar_unmap(const pci_initiator_socket& socket, int barno) = 0;
@@ -620,6 +629,11 @@ public:
     pci_target(pci_target&&) = delete;
     pci_target(const pci_target&) = delete;
 
+    virtual void pci_receive_message(const pci_target_socket&, pci_message& msg, sc_core::sc_time&) {
+        msg.status = message_status::unsupported;
+    }
+    /** Send through one explicitly selected upstream link; never broadcast implicitly. */
+    void pci_send_message(const pci_target_socket&, pci_message&, sc_core::sc_time&);
     virtual void pci_transport(const pci_target_socket&, pci_payload&) = 0;
     virtual bool pci_get_dmi_ptr(const pci_target_socket&, const pci_payload&, tlm::tlm_dmi&) = 0;
 

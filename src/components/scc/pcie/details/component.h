@@ -35,6 +35,7 @@ public:
     const char* kind() const override { return "scc::pcie::details::component"; }
     virtual void reset() {}
 
+    bool clock_reset_active() const { return m_reset_active; }
     void wait_clock_reset();
     void wait_clock_cycle();
     sc_core::sc_time clock_cycle() const { return clk.read(); }

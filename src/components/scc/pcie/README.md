@@ -197,3 +197,82 @@ The host registers callbacks directly on its standard target sockets. Generic
 register-target transport is confined to test support. The extracted command
 registry, custom TLM sockets, separate TLM host base and `peripheral` layer remain
 removed.
+
+## PCIe messages
+
+`pci/pci_message.h` defines an owning transaction-level `pci::pci_message` for
+Msg and MsgD. The existing configuration/BAR payload and MSI/MSI-X DMA-write
+paths are unchanged. Message status is local simulation delivery feedback, not
+a PCIe Completion TLP.
+
+### Transport
+
+Both `scc::pci::host` and `scc::pci::device` provide optional standard TLM sockets:
+
+- `message_in`: the application submits a message using blocking transport.
+- `message_out`: received messages are delivered to the application.
+
+Use `pci::pci_message_extension` for metadata and the generic payload's data
+buffer for message bytes. The generic payload command is WRITE, including a
+zero-byte Msg. Byte enables and streaming transfers are unsupported. Message
+receivers can use `pci_message_from_tlm()` and `pci_message_complete()`.
+`pci_message_transport()` creates a scoped generic payload/extension for a
+blocking call and returns delivery status and updated metadata. Retain a copy
+of `pci_message` when processing it after the callback returns; do not retain
+the generic payload or its pointers.
+
+Alternatively, call `host.send_message(message, delay)` or
+`device.send_message(pci_socket, message, delay)`. The device overload without a
+socket requires exactly one registered PCI target socket; multiple links require
+an explicit selection. Upstream messages are never broadcast implicitly.
+
+All delivery is synchronous and preserves the explicit delay annotation. Call
+from an SC_THREAD when a recipient may wait. No queue, replay, implicit latency,
+DMA quantum accounting, or blocking/nonblocking conversion is introduced.
+`message_in` explicitly rejects nonblocking and debug requests, and denies DMI.
+No pending messages exist to flush on reset; delivery during active reset or
+with PCIe mode disabled returns `disabled`.
+
+### Routing
+
+The host models directly connected functions on bus zero. IDs are the existing
+8-bit `(device << 3) | function` PCI socket indices, carried in a 16-bit field.
+
+| Origin | Route | Behavior |
+| --- | --- | --- |
+| Host | ID | Deliver to the bound destination function |
+| Host | Local | Deliver to the directly selected function (`destination_id`) |
+| Host | Broadcast | Deliver one owning copy to every present function |
+| Endpoint | Root / Local | Deliver to the host application |
+| Endpoint | ID | Host routes to another directly connected function |
+
+The host stamps upstream requester IDs from the actual source socket. Absent,
+unbound, stubbed, or nonzero-bus destinations return `unroutable`. Unbound
+application receive ports return `unsupported`. Address/gather routing,
+endpoint-originated broadcast, and root-routed downstream sends are unsupported.
+Broadcast returns the first failing recipient's status while continuing delivery;
+already delivered messages cannot be rolled back. Broadcast latency annotations
+accumulate in recipient order.
+
+Descriptors preserve code, vendor ID/header, opaque message-specific header
+words, requester/destination IDs, tag, traffic class, attributes, poison flag,
+and data. Msg requires no data; MsgD requires 1–1024 DWORDs. Malformed format,
+routing encoding, traffic class, attributes, or length returns `malformed`.
+
+This is generic transport, not a byte-accurate TLP encoder or a switch/link model.
+Message-code legality, per-code direction rules, capability-specific behavior
+(PME/AER/ATS/etc.), and negotiated Max Payload Size policy belong to the message
+handler. Unknown codes are preserved for that handler. No automatic translation
+of legacy IRQ callbacks or MSI/MSI-X into Msg traffic is performed.
+
+### Compatibility and tests
+
+New PCI forward/backward callbacks have default unsupported implementations so
+existing model subclasses continue to compile. Rebuild consumers: the virtual
+interface extension changes ABI. Protocol definitions remain in `scc-interfaces`
+and have no dependency on component headers. New headers are installed by the
+existing PCI header installation rule.
+
+The PCIe Catch2 target includes `messages_test.cpp`; filter with `[message]` for
+message-specific tests. Existing BAR, DMA, configuration, and interrupt cases
+remain in the same target.
