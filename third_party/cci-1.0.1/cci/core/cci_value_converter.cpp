@@ -52,7 +52,7 @@ CCI_OPEN_NAMESPACE_
     if( !src.is_ ## Alias() ) return false;                                   \
     dst = src.get_ ## Alias();                                                \
     return true;                                                              \
-  }
+    }
 
 DEFINE_BUILTIN_(bool,     bool)
 DEFINE_BUILTIN_(int,      int)
@@ -69,7 +69,7 @@ DEFINE_BUILTIN_(std::string, string)
 DEFINE_PACK_( sc_core::sc_time )
 {
 #if CCI_SYSTEMC_VERSION_CODE_ >= CCI_VERSION_HELPER_(2,3,2)
-  sc_core::sc_time_tuple tp = src;
+    sc_core::sc_time_tuple tp = src;
   dst.set_list()
     .push_back( tp.value() )
     .push_back<std::string>( tp.unit_symbol() );
@@ -78,24 +78,23 @@ DEFINE_PACK_( sc_core::sc_time )
     .push_back( src.to_seconds() )
     .push_back( "s" );
 #endif
-  return true;
+    return true;
 }
 
 static inline sc_core::sc_time sc_time_from_unit( unsigned unit )
 {
-  ///@todo add error handling
+    ///@todo add error handling
   sc_assert( unit <= sc_core::SC_SEC );
   sc_core::sc_time_unit tu = static_cast<sc_core::sc_time_unit>( unit );
   return sc_core::sc_time( 1, tu );
 }
 
-#if CCI_SYSTEMC_VERSION_CODE_ < CCI_VERSION_HELPER_(2,3,2)
 static inline sc_core::sc_time sc_time_from_symbol( cci_value_string_cref sym )
 {
   static struct symbol
   {
     const char *          sym[2];
-    sc_core::sc_time_unit unit;
+        sc_core::sc_time_unit unit;
   }
   symbol_table[] =
   {
@@ -108,62 +107,57 @@ static inline sc_core::sc_time sc_time_from_symbol( cci_value_string_cref sym )
     { { "sec" },          sc_core::SC_SEC },
     { { NULL, NULL },     sc_core::sc_time_unit() }
   };
-  symbol* cursor = symbol_table;
+    symbol* cursor = symbol_table;
   while( *cursor->sym && !(sym == cursor->sym[0] || sym == cursor->sym[1] ) )
-    cursor++;
+        cursor++;
 
   sc_assert( unsigned(cursor - symbol_table) < (sizeof(symbol_table)/sizeof(symbol) ) );
   return sc_time_from_unit( unsigned(cursor - symbol_table) );
 }
-#endif // SystemC 2.3.2
 
 DEFINE_UNPACK_( sc_core::sc_time )
 {
-  cci_value value, unit;
-  // encoded as tuple
+    cci_value value, unit;
+    // encoded as tuple
   if( src.is_list() && src.get_list().size() == 2 )
   {
-    cci_value::const_list_reference l = src.get_list();
-      value = l[0];
+        cci_value::const_list_reference l = src.get_list();
+        value = l[0];
       unit  = l[1];
-  }
-  // encoded as map: "value"=, "unit"=
+    }
+    // encoded as map: "value"=, "unit"=
   else if( src.is_map() && src.get_map().size() == 2 )
   {
-    cci_value::const_map_reference m = src.get_map();
+        cci_value::const_map_reference m = src.get_map();
     if( m.has_entry("value") && m.has_entry("unit") )
     {
-      value = m.at("value");
+            value = m.at("value");
       unit  = m.at("unit");
+        }
     }
-  }
 #if CCI_SYSTEMC_VERSION_CODE_ >= CCI_VERSION_HELPER_(2,3,2)
-  // encoded as string: "NN <unit>"
+    // encoded as string: "NN <unit>"
   else if( src.is_string() )
   {
     dst = sc_core::sc_time::from_string( src.get_string().c_str() );
-    return true;
-  }
+        return true;
+    }
 #endif // SystemC 2.3.2
 
   if( !value.is_number() )
-    return false;
+        return false;
 
   if( unit.is_string() )
   {
-#if CCI_SYSTEMC_VERSION_CODE_ >= CCI_VERSION_HELPER_(2,3,2)
-    dst = sc_core::sc_time( value.get_double(), unit.get_string().c_str() );
-#else
     dst = value.get_double() * sc_time_from_symbol( unit.get_string() );
-#endif // SystemC 2.3.2
-    return true;
+        return true;
   }
   else if( unit.is_uint() && unit.get_uint() <= sc_core::SC_SEC )
   {
     dst = value.get_double() * sc_time_from_unit( unit.get_uint() ) ;
-    return true;
-  }
-  return false;
+        return true;
+    }
+    return false;
 }
 
 DEFINE_BUILTIN_( sc_dt::sc_bit, bool )
@@ -172,28 +166,28 @@ DEFINE_PACK_( sc_dt::sc_logic )
 {
   switch( src.value() )
   {
-  case sc_dt::Log_0:
-  case sc_dt::Log_1:
+    case sc_dt::Log_0:
+    case sc_dt::Log_1:
     dst.set_bool( src.to_bool() );
-    break;
-  default:
+        break;
+    default:
     dst.set_string( std::string( 1, src.to_char() ) );
-    break;
-  }
-  return true;
+        break;
+    }
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_logic )
 {
   if( src.is_bool() )
   {
-    dst = src.get_bool();
-    return true;
+        dst = src.get_bool();
+        return true;
   }
   else if( src.is_int() )
   {
     dst = sc_dt::sc_logic( src.get_int() );
-    return true;
+            return true;
   }
   else if( src.is_string() && src.get_string().size() == 1 )
   {
@@ -201,128 +195,128 @@ DEFINE_UNPACK_( sc_dt::sc_logic )
     {
       case '0': dst = sc_dt::SC_LOGIC_0; return true;
       case '1': dst = sc_dt::SC_LOGIC_1; return true;
-      case 'z': /* fallthrough */
+        case 'z': /* fallthrough */
       case 'Z': dst = sc_dt::SC_LOGIC_Z; return true;
-      case 'x': /* fallthrough */
+        case 'x': /* fallthrough */
       case 'X': dst = sc_dt::SC_LOGIC_X; return true;
       default:  /* nothing */ ;
+        }
     }
-  }
-  return false;
+    return false;
 }
 
 DEFINE_PACK_( sc_dt::sc_int_base )
 {
   dst.set_int64( src );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_int_base )
 {
   if( src.is_int64() )
-    dst = src.get_int64();
+        dst = src.get_int64();
   else if( src.is_string() )
-    dst = src.get_string().c_str();
-  else
-    return false;
+        dst = src.get_string().c_str();
+    else
+        return false;
 
-  return true;
+    return true;
 }
 
 DEFINE_PACK_( sc_dt::sc_uint_base )
 {
   dst.set_uint64( src );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_uint_base )
 {
   if( src.is_uint64() )
-    dst = src.get_uint64();
+        dst = src.get_uint64();
   else if( src.is_string() )
-    dst = src.get_string().c_str();
-  else
-    return false;
+        dst = src.get_string().c_str();
+    else
+        return false;
 
-  return true;
+    return true;
 }
 
 DEFINE_PACK_( sc_dt::sc_signed )
 {
   if( src.length() <= 64 )
     dst.set_int64( src.to_int64() );
-  else
+    else
     dst.set_string( src.to_string() );
 
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_signed )
 {
-  ///@todo add bounds checks
+    ///@todo add bounds checks
   if( src.is_int64() )
-    dst = src.get_int64();
+        dst = src.get_int64();
   else if( src.is_string() )
-    dst = src.get_string().c_str();
-  else
-    return false;
+        dst = src.get_string().c_str();
+    else
+        return false;
 
-  return true;
+    return true;
 }
 
 DEFINE_PACK_( sc_dt::sc_unsigned )
 {
   if( src.length() <= 64 )
     dst.set_uint64( src.to_uint64() );
-  else
+    else
     dst.set_string( src.to_string() );
 
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_unsigned )
 {
-  ///@todo add bounds checks
+    ///@todo add bounds checks
   if( src.is_uint64() )
-    dst = src.get_uint64();
+        dst = src.get_uint64();
   else if( src.is_string() )
-    dst = src.get_string().c_str();
-  else
-    return false;
+        dst = src.get_string().c_str();
+    else
+        return false;
 
-  return true;
+    return true;
 }
 
 DEFINE_PACK_( sc_dt::sc_bv_base )
 {
   dst.set_string( src.to_string() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_bv_base )
 {
-  ///@todo add bounds checks
+    ///@todo add bounds checks
   if( !src.is_string() )
-    return false;
+        return false;
 
-  dst = src.get_string().c_str();
-  return true;
+    dst = src.get_string().c_str();
+    return true;
 }
 
 DEFINE_PACK_( sc_dt::sc_lv_base )
 {
   dst.set_string( src.to_string() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_lv_base )
 {
-  ///@todo add bounds checks
+    ///@todo add bounds checks
   if( !src.is_string() )
-    return false;
+        return false;
 
-  dst = src.get_string().c_str();
-  return true;
+    dst = src.get_string().c_str();
+    return true;
 }
 
 // ----------------------------------------------------------------------------
@@ -333,28 +327,28 @@ static bool
 cci_value_unpack_fx( FxType& dst, cci_value::const_reference src )
 {
   if( src.is_int64() ) {
-    dst = src.get_int64();
-    return true;
-  }
+        dst = src.get_int64();
+        return true;
+    }
   if( src.is_uint64() ) {
-    dst = src.get_uint64();
-    return true;
-  }
+        dst = src.get_uint64();
+        return true;
+    }
   if( src.is_double() ) {
-    dst = src.get_double();
-    return true;
-  }
+        dst = src.get_double();
+        return true;
+    }
   if( src.is_string() ) {
-    dst = src.get_string().c_str();
-    return true;
-  }
-  return false;
+        dst = src.get_string().c_str();
+        return true;
+    }
+    return false;
 }
 
 DEFINE_PACK_( sc_dt::sc_fxval )
 {
   dst.set_string( src.to_string() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_fxval )
@@ -365,7 +359,7 @@ DEFINE_UNPACK_( sc_dt::sc_fxval )
 DEFINE_PACK_( sc_dt::sc_fxval_fast )
 {
   dst.set_double( src.to_double() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_fxval_fast )
@@ -376,7 +370,7 @@ DEFINE_UNPACK_( sc_dt::sc_fxval_fast )
 DEFINE_PACK_( sc_dt::sc_fix )
 {
   dst.set_string( src.to_string() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_fix )
@@ -387,7 +381,7 @@ DEFINE_UNPACK_( sc_dt::sc_fix )
 DEFINE_PACK_( sc_dt::sc_fix_fast )
 {
   dst.set_double( src.to_double() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_fix_fast )
@@ -398,7 +392,7 @@ DEFINE_UNPACK_( sc_dt::sc_fix_fast )
 DEFINE_PACK_( sc_dt::sc_ufix )
 {
   dst.set_string( src.to_string() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_ufix )
@@ -409,7 +403,7 @@ DEFINE_UNPACK_( sc_dt::sc_ufix )
 DEFINE_PACK_( sc_dt::sc_ufix_fast )
 {
   dst.set_double( src.to_double() );
-  return true;
+    return true;
 }
 
 DEFINE_UNPACK_( sc_dt::sc_ufix_fast )
