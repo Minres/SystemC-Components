@@ -16,7 +16,7 @@ set(LIB_SOURCES
     bp/pe/bp_initiator.cpp
 )
 if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
-    list(APPEND LIB_SOURCES pci/pci.cpp)
+    list(APPEND LIB_SOURCES pci/pci.cpp pci/pci_message.cpp)
 endif()
 add_library(${PROJECT_NAME} ${LIB_SOURCES})
 add_library(scc::interfaces ALIAS ${PROJECT_NAME})

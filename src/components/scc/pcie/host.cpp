@@ -80,6 +80,11 @@ host::host(const sc_core::sc_module_name& nm, bool express, std::size_t mmio_por
 , irq_b("irq_b")
 , irq_c("irq_c")
 , irq_d("irq_d") {
+
+    message_in.register_b_transport(this, &host::message_b_transport);
+    message_in.register_nb_transport_fw(this, &host::message_nb_transport);
+    message_in.register_transport_dbg(this, &host::message_debug);
+    message_in.register_get_direct_mem_ptr(this, &host::message_dmi);
     for(auto& target : m_targets)
         target = std::make_unique<target_state>();
     dma_out.register_invalidate_direct_mem_ptr(this, &host::invalidate_dma_dmi);

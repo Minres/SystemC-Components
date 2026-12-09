@@ -10,6 +10,7 @@ add_library(scc-pcie
     details/types.cpp
     device.cpp
     host.cpp
+    messages.cpp
     details/tlm_dmi_cache.cpp
     details/tlm_exmon.cpp
     details/tlm_sbi.cpp
@@ -28,4 +29,4 @@ install(TARGETS scc-pcie COMPONENT components EXPORT components-targets
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}${SCC_LIBRARY_DIR_MODIFIER}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
-install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/scc/pcie)
+install(FILES LICENSE README.md DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/scc/pcie)

@@ -451,4 +451,34 @@ void pci_bind(const sc_object& obj1, const string& port1, size_t idx1, const sc_
     bind_pci_sockets(pci_socket(obj1, port1, idx1), pci_socket(obj2, port2, idx2));
 }
 
+void pci_initiator_socket::pci_bw_transport::pci_message_transport(pci_message& msg, sc_core::sc_time& delay) {
+    socket->m_initiator->pci_receive_message(*socket, msg, delay);
+}
+void pci_target_socket::pci_fw_transport::pci_message_transport(pci_message& msg, sc_core::sc_time& delay) {
+    socket->m_target->pci_receive_message(*socket, msg, delay);
+}
+void pci_initiator_socket::transport_message(pci_message& msg, sc_core::sc_time& delay) {
+    msg.status = message_status::incomplete;
+    if(!msg.valid()) {
+        msg.status = message_status::malformed;
+        return;
+    }
+    if(!is_bound() || is_stubbed()) {
+        msg.status = message_status::unroutable;
+        return;
+    }
+    get_interface(0)->pci_message_transport(msg, delay);
+}
+void pci_target::pci_send_message(const pci_target_socket& socket, pci_message& msg, sc_core::sc_time& delay) {
+    msg.status = message_status::incomplete;
+    if(!msg.valid()) {
+        msg.status = message_status::malformed;
+        return;
+    }
+    if(std::find(m_sockets.begin(), m_sockets.end(), &socket) == m_sockets.end() || !socket.is_bound() || socket.is_stubbed()) {
+        msg.status = message_status::unroutable;
+        return;
+    }
+    const_cast<pci_target_socket&>(socket)->pci_message_transport(msg, delay);
+}
 } // namespace pci
