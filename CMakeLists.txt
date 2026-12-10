@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.24)
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_CURRENT_SOURCE_DIR}/cmake ${CMAKE_CURRENT_BINARY_DIR}) # project specific cmake dir
 cmake_policy(SET CMP0077 NEW)
 
@@ -327,6 +327,12 @@ if(SystemC_FOUND)
     endif()
 
     set(SCC_OPTIONAL_DEPS "")
+    if(TARGET components)
+        get_target_property(_scc_components_deps components INTERFACE_LINK_LIBRARIES)
+        if("flatbuffers::flatbuffers" IN_LIST _scc_components_deps)
+            string(APPEND SCC_OPTIONAL_DEPS "find_dependency(flatbuffers CONFIG)\n")
+        endif()
+    endif()
     if(TARGET ZLIB::ZLIB)
         string(APPEND SCC_OPTIONAL_DEPS "find_dependency(ZLIB)\n")
     endif()
