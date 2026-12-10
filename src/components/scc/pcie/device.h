@@ -220,11 +220,6 @@ public:
 
     void b_tranport_cb(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) override;
     unsigned int tranport_dbg_cb(tlm::tlm_generic_payload& tx) override;
-    void reset_start() override {
-        _in_reset = true;
-        m_registers.reset();
-    }
-    void reset_stop() override { _in_reset = false; }
     void reset() {
         reset_start();
         reset_stop();
@@ -276,7 +271,7 @@ public:
     bool has_registers(unsigned int as) const;
     virtual unsigned int receive(tlm::tlm_generic_payload& tx, const pcie::details::tlm_sbi& info, unsigned int as);
     void reset_start() override;
-    void reset_stop() override { _in_reset = false; }
+    void reset_stop() override;
 
     //! Bits in the standard PCI command register.
     enum pci_command_bits : std::uint16_t {

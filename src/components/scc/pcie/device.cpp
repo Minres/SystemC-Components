@@ -10,6 +10,7 @@
  ******************************************************************************/
 
 #include "device.h"
+#include "scc/resetable.h"
 #include <scc/report.h>
 
 namespace scc {
@@ -473,9 +474,13 @@ device::~device() {
 }
 
 void device::reset_start() {
-    _in_reset = true;
-    for(auto& [_, registers] : m_registers)
-        registers.reset();
+    scc::resetable::reset_start();
+    cfg_regs.reset_start();
+}
+
+void device::reset_stop() {
+    scc::resetable::reset_stop();
+    cfg_regs.reset_stop();
 }
 
 bool device::has_registers(unsigned int as) const {

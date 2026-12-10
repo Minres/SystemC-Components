@@ -26,9 +26,9 @@ bool component::is_thread() const {
 
 component::component(const sc_core::sc_module_name& name)
 : sc_core::sc_module(name)
-, m_clkrst_ev("clkrst_ev")
 , clk("clk")
-, rst("rst") {
+, rst("rst")
+, m_clkrst_ev("clkrst_ev") {
     SC_METHOD(clock_changed);
     sensitive << clk;
     rst.register_nb_transport([this](::tlm::scc::tlm_signal_gp<bool>& tx, ::tlm::tlm_phase&, sc_core::sc_time&) {
