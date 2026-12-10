@@ -100,7 +100,7 @@ public:
     using ::pci::pci_target::pci_dma_write;
 
     std::uint8_t bar4[MMAP_PCI_MMIO_SIZE];
-    tlm_utils::simple_target_socket<pcie_test_device> bar4_in;
+    tlm_utils::simple_target_socket<pcie_test_device, scc::LT> bar4_in;
     unsigned bar_reads = 0, bar_writes = 0, bar_debugs = 0;
     bool bar_error = false;
     void bar_transport(tlm::tlm_generic_payload& tx, sc_core::sc_time& delay) {
@@ -250,8 +250,8 @@ public:
 
 class pcie_test : public test_base {
 public:
-    scc::router<32> mmio_router;
-    scc::router<32> io_router;
+    scc::router<> mmio_router;
+    scc::router<> io_router;
 
     scc::pci::host pcie_root;
     pcie_test_device pcie_device;
@@ -259,9 +259,9 @@ public:
     empty_pcie_device empty_device;
     native_register_target native_target;
 
-    tlm_utils::simple_initiator_socket<pcie_test> mmio;
-    tlm_utils::simple_initiator_socket<pcie_test> io;
-    tlm_utils::simple_target_socket<pcie_test> msi;
+    tlm_utils::simple_initiator_socket<pcie_test, scc::LT> mmio;
+    tlm_utils::simple_initiator_socket<pcie_test, scc::LT> io;
+    tlm_utils::simple_target_socket<pcie_test, scc::LT> msi;
 
     tlm::tlm_dmi mmio_dmi;
     bool mmio_dmi_valid = false;
@@ -322,7 +322,7 @@ public:
             mmio_dmi_valid = false;
     }
 
-    tlm::tlm_response_status transfer(tlm_utils::simple_initiator_socket<pcie_test>& socket, ::tlm::tlm_command command,
+    tlm::tlm_response_status transfer(tlm_utils::simple_initiator_socket<pcie_test, scc::LT>& socket, ::tlm::tlm_command command,
                                       std::uint64_t address, void* data, unsigned size) {
         tlm::tlm_generic_payload tx;
         tx.set_command(command);
@@ -339,12 +339,12 @@ public:
     }
 
     template <typename T>
-    tlm::tlm_response_status readw(tlm_utils::simple_initiator_socket<pcie_test>& socket, std::uint64_t address, T& data) {
+    tlm::tlm_response_status readw(tlm_utils::simple_initiator_socket<pcie_test, scc::LT>& socket, std::uint64_t address, T& data) {
         return transfer(socket, ::tlm::TLM_READ_COMMAND, address, &data, sizeof(T));
     }
 
     template <typename T>
-    tlm::tlm_response_status writew(tlm_utils::simple_initiator_socket<pcie_test>& socket, std::uint64_t address, T data) {
+    tlm::tlm_response_status writew(tlm_utils::simple_initiator_socket<pcie_test, scc::LT>& socket, std::uint64_t address, T data) {
         return transfer(socket, ::tlm::TLM_WRITE_COMMAND, address, &data, sizeof(T));
     }
 
