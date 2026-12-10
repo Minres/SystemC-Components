@@ -108,19 +108,19 @@ public:
 
     /** Application sends messages here using pci_message_extension and GP bytes.
      * Native blocking transport only; no debug, DMI, or B/NB conversion. */
-    tlm_utils::simple_target_socket_optional<host> message_in{"message_in"};
+    tlm_utils::simple_target_socket_optional<host, scc::LT> message_in{"message_in"};
     /** Received messages leave through this optional standard TLM socket. */
-    tlm_utils::simple_initiator_socket_optional<host> message_out{"message_out"};
+    tlm_utils::simple_initiator_socket_optional<host, scc::LT> message_out{"message_out"};
     void send_message(::pci::pci_message&, sc_core::sc_time&);
 
     //! DMA and message-signaled interrupt accesses to the system address space.
-    tlm_utils::simple_initiator_socket<host> dma_out;
+    tlm_utils::simple_initiator_socket<host, scc::LT> dma_out;
     //! CPU configuration accesses, addressed relative to the configuration aperture.
-    tlm_utils::simple_target_socket<host> cfg_in;
+    tlm_utils::simple_target_socket<host, scc::LT> cfg_in;
     //! CPU memory accesses to mapped memory BARs.
-    sc_core::sc_vector<tlm_utils::simple_target_socket<host>> mmio_in;
+    sc_core::sc_vector<tlm_utils::simple_target_socket<host, scc::LT>> mmio_in;
     //! CPU accesses to mapped I/O BARs.
-    sc_core::sc_vector<tlm_utils::simple_target_socket<host>> io_in;
+    sc_core::sc_vector<tlm_utils::simple_target_socket<host, scc::LT>> io_in;
 
     //! 256 function sockets, indexed by (device number << 3) | function number.
     ::pci::pci_initiator_array pci_out;

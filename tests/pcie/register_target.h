@@ -35,7 +35,7 @@ protected:
     bool in_debug_transaction() { return current().info && current().info->is_debug; }
 
 public:
-    tlm_utils::simple_target_socket<register_target> in;
+    tlm_utils::simple_target_socket<register_target, scc::LT> in;
     cci::cci_param<scc::pcie::details::endianess> endian;
     cci::cci_param<unsigned int> read_latency;
     cci::cci_param<unsigned int> write_latency;
