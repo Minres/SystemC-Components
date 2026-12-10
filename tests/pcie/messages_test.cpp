@@ -14,7 +14,7 @@ struct message_endpoint : scc::pci::device {
     : device(name, TEST_CONFIG) {}
 };
 struct message_receiver : sc_core::sc_module {
-    tlm_utils::simple_target_socket<message_receiver> in{"in"};
+    tlm_utils::simple_target_socket<message_receiver, scc::LT> in{"in"};
     std::vector<msg> received;
     status result = status::success;
     message_receiver(sc_core::sc_module_name name)
@@ -34,8 +34,8 @@ struct message_test : test_base {
     scc::pci::host host{"host", true, 0, 0};
     message_endpoint first{"first"}, second{"second"}, unhandled{"unhandled"};
     message_receiver root_rx{"root_rx"}, first_rx{"first_rx"}, second_rx{"second_rx"};
-    tlm_utils::simple_initiator_socket<message_test> config{"config"}, root_tx{"root_tx"}, endpoint_tx{"endpoint_tx"};
-    tlm_utils::simple_target_socket<message_test> dma_sink{"dma_sink"};
+    tlm_utils::simple_initiator_socket<message_test, scc::LT> config{"config"}, root_tx{"root_tx"}, endpoint_tx{"endpoint_tx"};
+    tlm_utils::simple_target_socket<message_test, scc::LT> dma_sink{"dma_sink"};
     sc_core::sc_vector<::tlm::scc::tlm_signal_bool_in> irq_in{"irq_in", 4};
     unsigned dma_calls = 0;
     message_test(sc_core::sc_module_name name = "messages")

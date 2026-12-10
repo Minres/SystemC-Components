@@ -16,7 +16,7 @@ namespace scc {
 namespace pci {
 
 configuration_registers::configuration_registers(const ::pci::pci_config& cfg, bool pcie, std::function<bool()> big_endian)
-: scc::tlm_target<64>(m_clock, "cfg_socket")
+: scc::tlm_target<scc::LT>(m_clock, "cfg_socket")
 , m_big_endian(std::move(big_endian))
 , pci_vendor_id("pci_vendor_id", cfg.vendor_id, *this)
 , pci_device_id("pci_device_id", cfg.device_id, *this)
@@ -90,7 +90,7 @@ void configuration_registers::b_tranport_cb(tlm::tlm_generic_payload& tx, sc_cor
 
 unsigned int configuration_registers::tranport_dbg_cb(tlm::tlm_generic_payload& tx) {
     if(tx.get_command() == tlm::TLM_IGNORE_COMMAND)
-        return scc::tlm_target<64>::tranport_dbg_cb(tx);
+        return scc::tlm_target<scc::LT>::tranport_dbg_cb(tx);
     sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
     return access(tx, true, delay);
 }

@@ -172,7 +172,7 @@ struct cap_pcie : capability {
 };
 
 /** Configuration-space register bank dispatched through the SCC TLM target. */
-class configuration_registers : public scc::tlm_target<64>, public scc::resetable {
+class configuration_registers : public scc::tlm_target<scc::LT>, public scc::resetable {
     sc_core::sc_time m_clock = sc_core::SC_ZERO_TIME;
     pcie::details::register_map m_registers;
     unsigned int access(tlm::tlm_generic_payload& tx, bool debug, sc_core::sc_time& delay);
@@ -314,9 +314,9 @@ public:
 
     /** Application sends messages here using pci_message_extension and GP bytes.
      * Native blocking transport only; no debug, DMI, or B/NB conversion. */
-    tlm_utils::simple_target_socket_optional<device> message_in{"message_in"};
+    tlm_utils::simple_target_socket_optional<device, scc::LT> message_in{"message_in"};
     /** Received messages leave through this optional standard TLM socket. */
-    tlm_utils::simple_initiator_socket_optional<device> message_out{"message_out"};
+    tlm_utils::simple_initiator_socket_optional<device, scc::LT> message_out{"message_out"};
     void send_message(::pci::pci_message&, sc_core::sc_time&);
     void send_message(const ::pci::pci_target_socket&, ::pci::pci_message&, sc_core::sc_time&);
 
@@ -325,7 +325,7 @@ public:
      * to the BAR; registers and MSI-X structures are handled internally first.
      * For a 64-bit BAR, bind only its lower-numbered slot.
      */
-    sc_core::sc_vector<tlm_utils::simple_initiator_socket_tagged_optional<device>> bar_out;
+    sc_core::sc_vector<tlm_utils::simple_initiator_socket_tagged_optional<device, scc::LT>> bar_out;
 
     //! Select PCI Express mode; initialized from the supplied PCI configuration.
     cci::cci_param<bool> pcie;
@@ -438,7 +438,7 @@ protected:
     cap_pcie* m_pcie;
     sc_core::sc_event m_msi_notify;
     sc_core::sc_event m_msix_notify;
-    tlm_utils::simple_initiator_socket<device, 64> m_cfg_out;
+    tlm_utils::simple_initiator_socket<device, scc::LT> m_cfg_out;
 
     //! Return whether read-only configuration registers are temporarily writable.
     bool is_bypassing_cfgro() const { return cfg_regs.is_bypassing_cfgro(); }
