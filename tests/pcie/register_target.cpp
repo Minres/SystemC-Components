@@ -84,8 +84,8 @@ unsigned int register_target::transport_dbg(tlm::tlm_generic_payload& tx) {
 bool register_target::get_direct_mem_ptr(tlm::tlm_generic_payload& tx, tlm::tlm_dmi& dmi) { return m_dmi.lookup(tx, dmi); }
 
 void register_target::reset() {
-    for(auto& [_, regs] : m_registers)
-        regs.reset();
+    reset_start();
+    reset_stop();
     in->invalidate_direct_mem_ptr(0, U64_MAX);
 }
 

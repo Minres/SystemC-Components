@@ -7,7 +7,7 @@
 #include "types.h"
 #include <algorithm>
 #include <functional>
-#include <map>
+#include <nonstd/flat_map.hpp>
 #include <scc/register.h>
 
 namespace scc::pcie::details {
@@ -23,7 +23,7 @@ class register_map {
         std::function<bool(bool, bool, bool, std::uint8_t*, std::size_t, std::size_t, sc_core::sc_time&)> transfer;
         std::function<void()> reset;
     };
-    std::map<std::uint64_t, entry> m_entries;
+    nonstd::flat_map<std::uint64_t, entry> m_entries;
 
 public:
     template <typename REG>
@@ -66,7 +66,6 @@ public:
     }
 
     bool empty() const { return m_entries.empty(); }
-    void reset();
     unsigned int receive(tlm::tlm_generic_payload& tx, bool debug, bool swap, sc_core::sc_time& delay, const std::function<void()>& sync);
 };
 

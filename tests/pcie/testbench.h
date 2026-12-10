@@ -166,8 +166,10 @@ public:
             add_register(config_array_bank1[i], 0x20 + i * 4, config_bank1_as);
         }
         initial_test_reg = test_reg.v;
-        test_reg_io.r.set_write_cb([this](auto&, const auto& value) {
-            write_test_reg_io(value);
+        test_reg_io.r.set_write_cb([this](auto& reg, const auto& value) {
+            if(!this->in_reset())
+                write_test_reg_io(value);
+            reg = value;
             return true;
         });
         pci_declare_bar(2, MMAP_PCI_IO_SIZE, ::pci::PCI_BAR_IO);
@@ -239,9 +241,11 @@ public:
 
     void install_value_callback() {
         value.r.set_write_cb([this](auto& reg, const std::uint32_t& data) {
-            ++writes;
-            last_cpu = current_cpu();
-            last_debug = in_debug_transaction();
+            if(!in_reset()) {
+                ++writes;
+                last_cpu = current_cpu();
+                last_debug = in_debug_transaction();
+            }
             reg = data;
             return true;
         });

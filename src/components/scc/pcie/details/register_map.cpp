@@ -5,11 +5,6 @@
 
 namespace scc::pcie::details {
 
-void register_map::reset() {
-    for(auto& [_, reg] : m_entries)
-        reg.reset();
-}
-
 unsigned int register_map::receive(tlm::tlm_generic_payload& tx, bool debug, bool swap, sc_core::sc_time& delay,
                                    const std::function<void()>& sync) {
     const std::uint64_t address = tx.get_address();
@@ -24,7 +19,7 @@ unsigned int register_map::receive(tlm::tlm_generic_payload& tx, bool debug, boo
     }
     unsigned int transferred = 0;
     const auto end = address + length - 1;
-    for(auto& [base, reg] : m_entries) {
+    for(auto const& [base, reg] : m_entries) {
         if(base > end)
             break;
         const auto reg_end = base + reg.resource->size() - 1;

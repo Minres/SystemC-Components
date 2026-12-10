@@ -21,11 +21,6 @@ namespace scc::pcie::details {
 /** Shared clock-period and reset inputs for PCIe modules. Transport, registers
  * and DMI belong to the models that use them. */
 class component : public sc_core::sc_module {
-    sc_core::sc_event m_clkrst_ev;
-    bool m_reset_active = false;
-    sc_core::sc_time m_clock_period = sc_core::SC_ZERO_TIME;
-    void clock_changed();
-
 public:
     sc_core::sc_in<sc_core::sc_time> clk;
     tlm::scc::tlm_signal_bool_in rst;
@@ -46,6 +41,11 @@ public:
     }
 
 protected:
+    sc_core::sc_event m_clkrst_ev;
+    bool m_reset_active = false;
+    sc_core::sc_time m_clock_period = sc_core::SC_ZERO_TIME;
+    void clock_changed();
+
     bool is_thread() const;
     virtual void handle_clock_update(const sc_core::sc_time&, const sc_core::sc_time&) {}
 };
