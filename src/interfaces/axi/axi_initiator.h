@@ -51,9 +51,9 @@ public:
 
     axi_initiator_base(const sc_core::sc_module_name& nm, axi::pe::simple_initiator_b& pe, uint32_t width);
 
-    virtual ~axi_initiator_base() {}
+    ~axi_initiator_base() override = default;
 
-    void setTxSetupCb(const std::function<void(tlm::tlm_generic_payload& p)>& setupCb) { setup_cb = setupCb; }
+    void setTxSetupCb(const std::function<void(tlm::tlm_generic_payload& p)>& setup_cb) { this->setup_cb = setup_cb; }
 
 private:
     axi::pe::simple_initiator_b& pe;
@@ -71,7 +71,7 @@ public:
         pe.clk_i(clk_i);
     };
 
-    virtual ~axi_initiator(){};
+    ~axi_initiator() override = default;
 
     axi::pe::simple_axi_initiator<BUSWIDTH> pe{"pe", isck};
 };

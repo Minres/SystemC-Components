@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_SCC_LWTR_LWTR4TLM2_EXTENSION__REGISTRY_H
-#define _TLM_SCC_LWTR_LWTR4TLM2_EXTENSION__REGISTRY_H
+#ifndef TLM_SCC_LWTR_LWTR4TLM2_EXTENSION_REGISTRY_H
+#define TLM_SCC_LWTR_LWTR4TLM2_EXTENSION_REGISTRY_H
 
 #include "lwtr4tlm2.h"
 
@@ -99,4 +99,4 @@ private:
 } // namespace lwtr
 } // namespace scc
 } // namespace tlm
-#endif /* _TLM_SCC_LWTR_LWTR4TLM2_EXTENSION__REGISTRY_H */
+#endif /* TLM_SCC_LWTR_LWTR4TLM2_EXTENSION_REGISTRY_H */

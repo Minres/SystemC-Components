@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _BUS_APB_PE_APB_TARGET_H_
-#define _BUS_APB_PE_APB_TARGET_H_
+#ifndef BUS_APB_PE_APB_TARGET_H
+#define BUS_APB_PE_APB_TARGET_H
 
 #include <functional>
 #include <scc/ordered_semaphore.h>
@@ -55,7 +55,7 @@ public:
      * @param cb the callback function
      */
 
-    void set_operation_cb(std::function<unsigned(payload_type& trans)> cb) { operation_cb = cb; }
+    void set_operation_cb(std::function<unsigned(payload_type& trans)> cb) { operation_cb = std::move(cb); }
 
 protected:
     /**
@@ -68,6 +68,7 @@ protected:
     explicit apb_target_b(const sc_core::sc_module_name& nm,
                           sc_core::sc_port_b<tlm::tlm_bw_transport_if<tlm::tlm_base_protocol_types>>& port, size_t transfer_width);
 
+public:
     apb_target_b() = delete;
 
     apb_target_b(apb_target_b const&) = delete;
@@ -78,6 +79,7 @@ protected:
 
     apb_target_b& operator=(apb_target_b&&) = delete;
 
+protected:
     tlm::tlm_generic_payload* active_tx{nullptr};
     void response();
     sc_core::sc_port_b<tlm::tlm_bw_transport_if<tlm::tlm_base_protocol_types>>& socket_bw;
@@ -128,4 +130,4 @@ private:
 } // namespace pe
 } // namespace apb
 
-#endif /*_BUS_APB_PE_APB_TARGET_H_*/
+#endif /*BUS_APB_PE_APB_TARGET_H*/

@@ -22,6 +22,7 @@
 #include <string>
 #include <sysc/utils/sc_vector.h>
 #include <tlm>
+#include <util/attributes.h>
 #include <util/ities.h>
 #include <utility>
 #include <vector>
@@ -86,16 +87,16 @@ struct pci_payload {
     bool debug;
     bool dmihint;
 
-    bool is_read() const { return command == PCI_READ; }
-    bool is_write() const { return command == PCI_WRITE; }
-    bool is_cfg() const { return space == PCI_AS_CFG; }
+    SCC_NODISCARD bool is_read() const { return command == PCI_READ; }
+    SCC_NODISCARD bool is_write() const { return command == PCI_WRITE; }
+    SCC_NODISCARD bool is_cfg() const { return space == PCI_AS_CFG; }
 
-    bool is_ok() const { return success(response); }
-    bool is_error() const { return failed(response); }
+    SCC_NODISCARD bool is_ok() const { return success(response); }
+    SCC_NODISCARD bool is_error() const { return failed(response); }
 
-    bool is_address_error() const { return response == PCI_RESP_ADDRESS_ERROR; }
+    SCC_NODISCARD bool is_address_error() const { return response == PCI_RESP_ADDRESS_ERROR; }
 
-    bool is_command_error() const { return response == PCI_RESP_COMMAND_ERROR; }
+    SCC_NODISCARD bool is_command_error() const { return response == PCI_RESP_COMMAND_ERROR; }
 };
 
 std::ostream& operator<<(std::ostream& os, const pci_payload& tx);
@@ -130,11 +131,11 @@ struct pci_bar {
     std::uint64_t size;
     std::uint8_t* host;
 
-    std::uint32_t addr_lo() const { return static_cast<std::uint32_t>(addr); }
+    SCC_NODISCARD std::uint32_t addr_lo() const { return static_cast<std::uint32_t>(addr); }
     void set_addr(std::uint32_t lo, std::uint32_t hi) { addr = std::uint64_t{lo} | (std::uint64_t{hi} << 32); }
 
-    std::uint64_t mask() const { return ~(size - 1); }
-    bool is_mapped() const { return (addr_lo() ^ std::uint32_t{0xffffffffu}) & mask(); }
+    SCC_NODISCARD std::uint64_t mask() const { return ~(size - 1); }
+    SCC_NODISCARD bool is_mapped() const { return (addr_lo() ^ std::uint32_t{0xffffffffu}) & mask(); }
 };
 
 struct pci_config {
@@ -423,7 +424,7 @@ class pci_target;
 
 class pci_fw_transport_if : public sc_core::sc_interface {
 public:
-    typedef pci_payload protocol_types;
+    using protocol_types = pci_payload;
 
     virtual void pci_transport(pci_payload& tx) = 0;
     virtual void pci_message_transport(pci_message& msg, sc_core::sc_time&) { msg.status = message_status::unsupported; }
@@ -432,7 +433,7 @@ public:
 
 class pci_bw_transport_if : public sc_core::sc_interface {
 public:
-    typedef pci_payload protocol_types;
+    using protocol_types = pci_payload;
 
     virtual void pci_message_transport(pci_message& msg, sc_core::sc_time&) { msg.status = message_status::unsupported; }
     virtual void pci_bar_map(const pci_bar& bar) = 0;
@@ -455,7 +456,7 @@ private:
 
 public:
     pci_base_initiator_socket(const char* nm, unsigned int = 0);
-    virtual ~pci_base_initiator_socket();
+    ~pci_base_initiator_socket() override;
     const char* kind() const override { return "scc::pci_base_initiator_socket"; }
 
 #if SYSTEMC_VERSION >= 20171012 // SystemC 2.3.2
@@ -478,7 +479,7 @@ private:
 
 public:
     pci_base_target_socket(const char* nm, unsigned int = 0);
-    virtual ~pci_base_target_socket();
+    ~pci_base_target_socket() override;
     const char* kind() const override { return "scc::pci_base_target_socket"; }
 
 #if SYSTEMC_VERSION >= 20171012 // SystemC 2.3.2
@@ -507,7 +508,7 @@ private:
         pci_initiator_socket* socket;
         pci_bw_transport(pci_initiator_socket* sock);
 
-        virtual ~pci_bw_transport();
+        ~pci_bw_transport() override;
         void pci_message_transport(pci_message&, sc_core::sc_time&) override;
         void pci_bar_map(const pci_bar& bar) override;
         void pci_bar_unmap(int barno) override;
@@ -520,7 +521,7 @@ private:
 
 public:
     pci_initiator_socket(const char* nm, unsigned int as = 0);
-    virtual ~pci_initiator_socket();
+    ~pci_initiator_socket() override;
     const char* kind() const override { return "scc::pci_initiator_socket"; }
 
     void transport(pci_payload& tx);
@@ -534,17 +535,17 @@ private:
     struct pci_fw_transport : pci_fw_transport_if {
         pci_target_socket* socket;
         pci_fw_transport(pci_target_socket* s);
-        virtual ~pci_fw_transport();
+        ~pci_fw_transport() override;
         void pci_message_transport(pci_message&, sc_core::sc_time&) override;
-        virtual void pci_transport(pci_payload& tx) override;
-        virtual bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) override;
+        void pci_transport(pci_payload& tx) override;
+        bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) override;
     } m_transport;
 
 public:
     cci::cci_param<bool> allow_dmi;
 
     pci_target_socket(const char* nm, unsigned int as = 0);
-    virtual ~pci_target_socket();
+    ~pci_target_socket() override;
     const char* kind() const override { return "scc::pci_target_socket"; }
 };
 
@@ -556,38 +557,38 @@ using pci_target_array = sc_core::sc_vector<pci_target_socket>;
 
 class pci_initiator_stub : private pci_bw_transport_if {
 private:
-    virtual void pci_bar_map(const pci_bar& bar) override;
-    virtual void pci_bar_unmap(int barno) override;
-    virtual void* pci_dma_ptr(pci_access rw, std::uint64_t addr, std::uint64_t size) override;
-    virtual bool pci_dma_read(std::uint64_t addr, std::uint64_t size, void* data) override;
-    virtual bool pci_dma_write(std::uint64_t addr, std::uint64_t size, const void* data) override;
-    virtual void pci_interrupt(pci_irq irq, bool state) override;
-    virtual void pci_dmi_invalidate(int bar, std::uint64_t start, std::uint64_t end) override;
+    void pci_bar_map(const pci_bar& bar) override;
+    void pci_bar_unmap(int barno) override;
+    void* pci_dma_ptr(pci_access rw, std::uint64_t addr, std::uint64_t size) override;
+    bool pci_dma_read(std::uint64_t addr, std::uint64_t size, void* data) override;
+    bool pci_dma_write(std::uint64_t addr, std::uint64_t size, const void* data) override;
+    void pci_interrupt(pci_irq irq, bool state) override;
+    void pci_dmi_invalidate(int bar, std::uint64_t start, std::uint64_t end) override;
 
 public:
     pci_base_initiator_socket pci_out;
     pci_initiator_stub(const char* name);
-    virtual ~pci_initiator_stub() = default;
+    ~pci_initiator_stub() override = default;
 };
 
 class pci_target_stub : private pci_fw_transport_if {
 private:
-    virtual void pci_transport(pci_payload& tx) override;
-    virtual bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) override;
+    void pci_transport(pci_payload& tx) override;
+    bool pci_get_dmi_ptr(const pci_payload& tx, tlm::tlm_dmi& dmi) override;
 
 public:
     pci_base_target_socket pci_in;
     pci_target_stub(const char* name);
-    virtual ~pci_target_stub() = default;
+    ~pci_target_stub() override = default;
 };
 
 class pci_initiator {
 public:
     friend class pci_initiator_socket;
 
-    typedef std::vector<pci_initiator_socket*> pci_initiator_sockets;
+    using pci_initiator_sockets = std::vector<pci_initiator_socket*>;
 
-    const pci_initiator_sockets& get_pci_initiator_sockets() const { return m_sockets; }
+    SCC_NODISCARD const pci_initiator_sockets& get_pci_initiator_sockets() const { return m_sockets; }
 
     pci_initiator() = default;
     virtual ~pci_initiator() = default;
@@ -619,10 +620,10 @@ class pci_target {
 public:
     friend class pci_target_socket;
 
-    typedef std::vector<pci_target_socket*> pci_target_sockets;
+    using pci_target_sockets = std::vector<pci_target_socket*>;
 
     pci_target_sockets& get_pci_target_sockets() { return m_sockets; }
-    const pci_target_sockets& get_pci_target_sockets() const { return m_sockets; }
+    SCC_NODISCARD const pci_target_sockets& get_pci_target_sockets() const { return m_sockets; }
 
     pci_target() = default;
     virtual ~pci_target() = default;

@@ -16,6 +16,7 @@
 
 #include "io-redirector.h"
 #include <array>
+#include <thread>
 #ifdef _MSC_VER
 #include <io.h>
 #define popen _popen
@@ -30,14 +31,10 @@
 #define eof _eof
 #else
 #include <poll.h>
-#include <thread>
 #include <unistd.h>
 #endif
 namespace util {
-IoRedirector::IoRedirector()
-: m_oldStdOut(0)
-, m_oldStdErr(0)
-, m_capturing(false) {
+IoRedirector::IoRedirector() {
     // make stdout & stderr streams unbuffered
     std::lock_guard<std::mutex> lock(m_mutex);
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -50,8 +47,8 @@ void IoRedirector::start() {
         return;
 
     create_pipes();
-    m_oldStdOut = copy_fd(fileno(stdout));
-    m_oldStdErr = copy_fd(fileno(stderr));
+    m_old_std_out = copy_fd(fileno(stdout));
+    m_old_std_err = copy_fd(fileno(stderr));
     copy_fd_to(m_pipe[WRITE], fileno(stdout));
     copy_fd_to(m_pipe[WRITE], fileno(stderr));
     m_capturing = true;
@@ -71,34 +68,37 @@ void IoRedirector::stop() {
         return;
 
     m_captured.clear();
-    copy_fd_to(m_oldStdOut, fileno(stdout));
-    copy_fd_to(m_oldStdErr, fileno(stderr));
+    copy_fd_to(m_old_std_out, fileno(stdout));
+    copy_fd_to(m_old_std_err, fileno(stderr));
 
     std::array<char, bufSize> buf;
-    int bytesRead = 0;
+    decltype(read(0, nullptr, 0)) bytes_read = 0;
     bool fd_blocked(false);
     do {
         fd_blocked = false;
 #ifdef _MSC_VER
         if(!eof(m_pipe[READ]))
-            bytesRead = read(m_pipe[READ], buf.data(), bufSize - 1);
+            bytes_read =
+                read(m_pipe[READ], buf.data(), bufSize - 1); // NOLINT(clang-analyzer-unix.BlockInCriticalSection) -- Serialize reads with
+                                                             // descriptor replacement/closure; blocking is part of this API.
 #else
         int flags = fcntl(m_pipe[READ], F_GETFL, 0);
         fcntl(m_pipe[READ], F_SETFL, flags & ~O_NONBLOCK);
-        bytesRead = read(m_pipe[READ], buf.data(), bufSize - 1);
+        bytes_read = read(m_pipe[READ], buf.data(), bufSize - 1); // NOLINT(clang-analyzer-unix.BlockInCriticalSection) -- Serialize reads
+                                                                  // with descriptor replacement/closure; blocking is part of this API.
 #endif
-        if(bytesRead > 0) {
-            buf[bytesRead] = 0;
+        if(bytes_read > 0) {
+            buf[bytes_read] = 0;
             m_captured += buf.data();
-        } else if(bytesRead < 0) {
+        } else if(bytes_read < 0) {
             fd_blocked = (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
             if(fd_blocked)
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
-    } while(fd_blocked || bytesRead == (bufSize - 1));
+    } while(fd_blocked || bytes_read == (bufSize - 1));
 
-    close_fd(m_oldStdOut);
-    close_fd(m_oldStdErr);
+    close_fd(m_old_std_out);
+    close_fd(m_old_std_err);
     close_fd(m_pipe[READ]);
 #ifdef _MSC_VER
     close_fd(m_pipe[WRITE]);
@@ -111,30 +111,34 @@ auto IoRedirector::get_output(bool blocking) -> std::string {
     if(m_capturing) {
         std::string ret;
         std::array<char, bufSize> buf;
-        int bytesRead = 0;
+        decltype(read(0, nullptr, 0)) bytes_read = 0;
         bool fd_blocked(false);
         do {
             fd_blocked = false;
 #ifdef _MSC_VER
             if(!eof(m_pipe[READ]))
-                bytesRead = read(m_pipe[READ], buf.data(), bufSize - 1);
+                bytes_read =
+                    read(m_pipe[READ], buf.data(), bufSize - 1); // NOLINT(clang-analyzer-unix.BlockInCriticalSection) -- Serialize reads
+                                                                 // with descriptor replacement/closure; blocking is part of this API.
 #else
             int flags = fcntl(m_pipe[READ], F_GETFL, 0);
             if(blocking)
                 fcntl(m_pipe[READ], F_SETFL, flags & ~O_NONBLOCK);
             else
                 fcntl(m_pipe[READ], F_SETFL, flags | O_NONBLOCK);
-            bytesRead = read(m_pipe[READ], buf.data(), bufSize - 1);
+            bytes_read =
+                read(m_pipe[READ], buf.data(), bufSize - 1); // NOLINT(clang-analyzer-unix.BlockInCriticalSection) -- Serialize reads with
+                                                             // descriptor replacement/closure; blocking is part of this API.
 #endif
-            if(bytesRead > 0) {
-                buf[bytesRead] = 0;
+            if(bytes_read > 0) {
+                buf[bytes_read] = 0;
                 ret += buf.data();
-            } else if(bytesRead < 0) {
+            } else if(bytes_read < 0) {
                 fd_blocked = errno == EINTR;
                 if(fd_blocked)
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
-        } while(fd_blocked || bytesRead == (bufSize - 1));
+        } while(fd_blocked || bytes_read == (bufSize - 1));
         return ret;
     } else {
         return m_captured;

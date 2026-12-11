@@ -14,8 +14,11 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TRACABLE_H_
-#define _SCC_TRACABLE_H_
+#ifndef SCC_TRACABLE_H
+#define SCC_TRACABLE_H
+
+#include <systemc>
+#include <util/attributes.h>
 
 /** \ingroup scc-sysc
  *  @{
@@ -39,9 +42,9 @@ struct traceable {
      *
      * @return true if this component shall be traced
      */
-    virtual bool is_trace_enabled() const { return true; }
+    SCC_NODISCARD virtual bool is_trace_enabled() const { return true; }
 };
 
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_TRACABLE_H_ */
+#endif    /* SCC_TRACABLE_H */

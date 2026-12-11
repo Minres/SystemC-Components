@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef SCC_INCL_UTIL_STRPRINTF_H_
-#define SCC_INCL_UTIL_STRPRINTF_H_
+#ifndef SCC_INCL_UTIL_STRPRINTF_H
+#define SCC_INCL_UTIL_STRPRINTF_H
 
 #include <cstdarg>
 #include <iostream>
@@ -32,10 +32,12 @@
 //! @brief SCC common utilities
 namespace util {
 //! allocate and print to a string buffer
+// The last named C variadic argument must not be a reference.
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
 inline std::string strprintf(const std::string format, ...) {
     va_list args;
     va_start(args, format);
-    size_t len = std::vsnprintf(NULL, 0, format.c_str(), args);
+    size_t len = std::vsnprintf(nullptr, 0, format.c_str(), args);
     va_end(args);
     std::vector<char> vec(len + 1);
     va_start(args, format);
@@ -45,4 +47,4 @@ inline std::string strprintf(const std::string format, ...) {
 }
 } // namespace util
 /**@}*/
-#endif /* SCC_INCL_UTIL_STRPRINTF_H_ */
+#endif /* SCC_INCL_UTIL_STRPRINTF_H */

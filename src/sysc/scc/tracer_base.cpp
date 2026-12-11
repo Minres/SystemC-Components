@@ -55,55 +55,55 @@ template <typename T> inline auto try_trace_obj(sc_trace_file* trace_file, const
 }
 
 template <size_t SIZE> struct ForLoop {
-    template <template <size_t> class Func>
+    template <template <size_t> class FUNC>
     static bool iterate(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        if(ForLoop<SIZE - (SIZE > 128 ? 8 : 1)>::template iterate<Func>(trace_file, object, types_to_trace))
+        if(ForLoop<SIZE - (SIZE > 128 ? 8 : 1)>::template iterate<FUNC>(trace_file, object, types_to_trace))
             return true;
         else
-            return Func<SIZE>()(trace_file, object, types_to_trace);
+            return FUNC<SIZE>()(trace_file, object, types_to_trace);
     }
 };
 
 template <> struct ForLoop<1> {
-    template <template <size_t> class Func>
+    template <template <size_t> class FUNC>
     static bool iterate(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return Func<1>()(trace_file, object, types_to_trace);
+        return FUNC<1>()(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_uint_tester {
+template <size_t SIZE> struct sc_uint_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_uint<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_uint<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_int_tester {
+template <size_t SIZE> struct sc_int_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_int<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_int<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_biguint_tester {
+template <size_t SIZE> struct sc_biguint_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_biguint<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_biguint<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_bigint_tester {
+template <size_t SIZE> struct sc_bigint_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_bigint<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_bigint<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_bv_tester {
+template <size_t SIZE> struct sc_bv_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_bv<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_bv<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
-template <size_t size> struct sc_lv_tester {
+template <size_t SIZE> struct sc_lv_tester {
     bool operator()(sc_trace_file* trace_file, const sc_object* object, trace_types types_to_trace) {
-        return try_trace_obj<sc_lv<size>>(trace_file, object, types_to_trace);
+        return try_trace_obj<sc_lv<SIZE>>(trace_file, object, types_to_trace);
     }
 };
 
@@ -293,18 +293,6 @@ void tracer_base::descend(const sc_object* obj, bool trace_all) {
         try_trace(trf, obj, types_to_trace);
     }
 }
-
-namespace {
-tracer_base* find_tracer_base(sc_core::sc_object* obj) {
-    if(auto p = dynamic_cast<tracer_base*>(obj))
-        return p;
-    for(auto* o : obj->get_child_objects()) {
-        if(auto p = find_tracer_base(o))
-            return p;
-    }
-    return nullptr;
-}
-} // namespace
 
 static char const* const default_trace_enable_name = "scc_tracer.default_trace_enable";
 tracer_base::tracer_base(const sc_core::sc_module_name& nm, sc_core::sc_trace_file* tf, bool owned)

@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_XZ_STREAMBUF_H_
-#define _UTIL_XZ_STREAMBUF_H_
+#ifndef UTIL_XZ_STREAMBUF_H
+#define UTIL_XZ_STREAMBUF_H
 
 #include <cctype>
 #include <climits>
@@ -40,24 +40,24 @@ protected:
     int_type underflow() override;
 
 private:
-    FILE* file_;
-    lzma_stream strm_ = LZMA_STREAM_INIT;
-    std::vector<char> buffer_;
-    std::vector<char> inbuf_;
+    FILE* file;
+    lzma_stream strm = LZMA_STREAM_INIT;
+    std::vector<char> buffer;
+    std::vector<char> inbuf;
 };
 
 class xz_stream : public std::istream {
 public:
     xz_stream() = delete;
     explicit xz_stream(const std::string& path)
-    : std::istream(&buf_)
-    , buf_(path) {
-        rdbuf(&buf_);
+    : std::istream(&buf)
+    , buf(path) {
+        rdbuf(&buf);
     }
 
 private:
-    xz_streambuf buf_;
+    xz_streambuf buf;
 };
 
 } // namespace util
-#endif // _UTIL_XZ_STREAMBUF_H_
+#endif // UTIL_XZ_STREAMBUF_H

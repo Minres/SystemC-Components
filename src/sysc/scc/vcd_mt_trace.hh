@@ -35,7 +35,7 @@ class sc_time;
 //! @brief SCC SystemC utilities
 namespace scc {
 namespace trace {
-class vcd_trace;
+struct vcd_trace;
 class gz_writer;
 } // namespace trace
 struct vcd_mt_trace_file : public sc_core::sc_trace_file, public observer {

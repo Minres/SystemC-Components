@@ -45,8 +45,7 @@ void global_time_keeper::sync_local_times() {
                 sc_coms_channel.client2time_keeper.pop();
             }
             uint64_t min_local_time = std::numeric_limits<uint64_t>::max();
-            for(size_t i = 0; i < client_coms_channels.size(); ++i) {
-                auto& client_coms_channel = client_coms_channels[i];
+            for(auto& client_coms_channel : client_coms_channels) {
                 bool has_task = false;
                 bool has_entries = false;
                 while(auto res = client_coms_channel.client2time_keeper.front()) {

@@ -14,10 +14,11 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_TLM_TLM_GP_SHARED_H_
-#define _SYSC_TLM_TLM_GP_SHARED_H_
+#ifndef SYSC_TLM_TLM_GP_SHARED_H
+#define SYSC_TLM_TLM_GP_SHARED_H
 
 #include <tlm>
+#include <util/attributes.h>
 
 //! @brief SystemC TLM
 namespace tlm {
@@ -92,7 +93,7 @@ public:
     inline T* operator->() const noexcept { return ptr; }
 
     /// Return the stored pointer.
-    inline T* get() const noexcept { return ptr; }
+    SCC_NODISCARD inline T* get() const noexcept { return ptr; }
 
     inline operator bool() const noexcept { return ptr != nullptr; }
 };
@@ -115,4 +116,4 @@ template <typename T> inline bool operator!=(tlm_payload_shared_ptr<T> const& x,
 using tlm_gp_shared_ptr = tlm_payload_shared_ptr<tlm::tlm_generic_payload>;
 } // namespace scc
 } // namespace tlm
-#endif /* _SYSC_TLM_TLM_GP_SHARED_H_ */
+#endif /* SYSC_TLM_TLM_GP_SHARED_H */

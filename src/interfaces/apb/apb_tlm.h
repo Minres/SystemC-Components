@@ -14,12 +14,13 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _APB_TLM_H_
-#define _APB_TLM_H_
+#ifndef APB_TLM_H
+#define APB_TLM_H
 
 #include <array>
 #include <cstdint>
 #include <tlm>
+#include <util/attributes.h>
 
 //! TLM2.0 components modeling APB
 namespace apb {
@@ -34,21 +35,21 @@ std::ostream& operator<<(std::ostream& os, tlm::tlm_generic_payload const& t);
 
 struct apb_extension : public tlm::tlm_extension<apb_extension> {
     // PPROT[0]
-    bool is_privileged() const;
+    SCC_NODISCARD bool is_privileged() const;
     void set_privileged(bool = true);
     // HPROT[2]
     void set_non_secure(bool = true);
-    bool is_non_secure() const;
+    SCC_NODISCARD bool is_non_secure() const;
     // PPROT[2]
-    bool is_instruction() const;
+    SCC_NODISCARD bool is_instruction() const;
     void set_instruction(bool = true);
 
-    uint8_t get_protection() const;
+    SCC_NODISCARD uint8_t get_protection() const;
     void set_protection(uint8_t);
 
     // PNSE
     void set_nse(bool = true);
-    bool is_nse() const;
+    SCC_NODISCARD bool is_nse() const;
 
     apb_extension() = default;
 
@@ -57,7 +58,7 @@ struct apb_extension : public tlm::tlm_extension<apb_extension> {
      * @brief the clone function to create deep copies of
      * @return pointer to heap-allocated extension
      */
-    tlm::tlm_extension_base* clone() const override;
+    SCC_NODISCARD tlm::tlm_extension_base* clone() const override;
     /**
      * @brief deep copy all values from ext
      * @param ext

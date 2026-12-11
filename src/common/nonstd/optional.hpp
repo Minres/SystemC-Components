@@ -1,3 +1,4 @@
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
 
 ///
 // optional - An implementation of std::optional with extensions
@@ -1651,3 +1652,4 @@ template <class T> struct hash<nonstd::optional<T>> {
 
 #endif
 #endif
+// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)

@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_SCC_CCI_BROKER_H_
-#define _SYSC_SCC_CCI_BROKER_H_
+#ifndef SYSC_SCC_CCI_BROKER_H
+#define SYSC_SCC_CCI_BROKER_H
 
 #include <cci_configuration>
 #if CCI_VERSION_MAJOR == 1 && CCI_VERSION_MINOR == 0 && CCI_VERSION_PATCH == 0
@@ -62,7 +62,7 @@ public:
 
     cci_broker(const std::string& name);
 
-    ~cci_broker();
+    ~cci_broker() override;
 
     bool has_preset_value(const std::string& parname) const override;
 
@@ -126,4 +126,4 @@ public:
 };
 
 } // namespace scc
-#endif // _SYSC_SCC_CCI_BROKER_H_
+#endif // SYSC_SCC_CCI_BROKER_H

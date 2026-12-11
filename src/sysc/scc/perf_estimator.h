@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_PERFORMANCETRACER_H_
-#define _SCC_PERFORMANCETRACER_H_
+#ifndef SCC_PERFORMANCETRACER_H
+#define SCC_PERFORMANCETRACER_H
 
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <systemc>
@@ -44,11 +44,7 @@ class perf_estimator : public sc_core::sc_module {
         time_stamp()
         : wall_clock_stamp(boost::posix_time::microsec_clock::universal_time())
         , proc_clock_stamp(get_cpu_time()) {}
-        time_stamp& operator=(const time_stamp& o) {
-            wall_clock_stamp = o.wall_clock_stamp;
-            proc_clock_stamp = o.proc_clock_stamp;
-            return *this;
-        }
+        time_stamp& operator=(const time_stamp& o) = default;
         void set() {
             wall_clock_stamp = boost::posix_time::microsec_clock::universal_time();
             proc_clock_stamp = get_cpu_time();
@@ -79,7 +75,7 @@ public:
      * @brief destructor
      *
      */
-    virtual ~perf_estimator();
+    ~perf_estimator() override;
     /**
      * @fn void set_cycle_time(sc_core::sc_time)
      * @brief set the cycle time for cylces per second calculation
@@ -107,4 +103,4 @@ protected:
 
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_PERFORMANCETRACER_H_ */
+#endif    /* SCC_PERFORMANCETRACER_H */

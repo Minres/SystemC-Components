@@ -19,7 +19,7 @@
 #include <tlm/scc/tlm_id.h>
 
 namespace lwtr {
-template <class Archive> void record(Archive& ar, tlm::scc::tlm_id_extension const& e) { ar& field("uid", e.id); }
+template <class ARCHIVE> void record(ARCHIVE& ar, tlm::scc::tlm_id_extension const& e) { ar& field("uid", e.id); }
 } // namespace lwtr
 
 namespace tlm {

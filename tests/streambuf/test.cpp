@@ -13,6 +13,7 @@
 
 #include <util/bzip2_streambuf.h>
 #include <util/gzip_streambuf.h>
+#include <util/lz4_streambuf.h>
 #include <util/xz_streambuf.h>
 #include <util/zstd_streambuf.h>
 // ------------------------------------------------------------
@@ -32,6 +33,43 @@ static std::string readAll(std::istream& in) {
     std::ostringstream ss;
     ss << in.rdbuf();
     return ss.str();
+}
+
+TEST_CASE("LZ4 stream buffers round trip across block boundaries", "[lz4][regression]") {
+    const auto text = sampleText();
+    std::ostringstream compressed;
+    {
+        lz4c_steambuf buffer(compressed, 31);
+        std::ostream output(&buffer);
+        output.write(text.data(), static_cast<std::streamsize>(text.size()));
+        buffer.close();
+        buffer.close();
+    }
+    std::istringstream source(compressed.str());
+    lz4d_streambuf buffer(source, 17);
+    std::istream input(&buffer);
+    REQUIRE(readAll(input) == text);
+}
+
+TEST_CASE("LZ4 destruction contains finalization failures", "[lz4][regression]") {
+    std::ostringstream sink;
+    {
+        lz4c_steambuf buffer(sink, 32);
+        std::ostream output(&buffer);
+        output << "pending data";
+        sink.exceptions(std::ios::badbit);
+        REQUIRE_THROWS_AS(sink.setstate(std::ios::badbit), std::ios_base::failure);
+        REQUIRE_THROWS(buffer.close());
+        // Destruction retries cleanup while the sink is still failing.
+    }
+    REQUIRE(sink.bad());
+}
+
+TEST_CASE("LZ4 rejects empty buffers", "[lz4][regression]") {
+    std::ostringstream sink;
+    std::istringstream source;
+    REQUIRE_THROWS_AS(lz4c_steambuf(sink, 0), std::invalid_argument);
+    REQUIRE_THROWS_AS(lz4d_streambuf(source, 0), std::invalid_argument);
 }
 
 // ------------------------------------------------------------

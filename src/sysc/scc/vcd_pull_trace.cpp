@@ -137,9 +137,7 @@ void vcd_pull_trace_file::trace(const unsigned int& object, const std::string& n
 std::string vcd_pull_trace_file::obtain_name() {
     const char first_type_used = 'a';
     const int used_types_count = 'z' - 'a' + 1;
-    int result;
-
-    result = vcd_name_index;
+    auto result = vcd_name_index;
     char char6 = static_cast<char>(vcd_name_index % used_types_count);
 
     result = result / used_types_count;
@@ -259,7 +257,7 @@ sc_core::sc_trace_file* create_vcd_pull_trace_file(const char* name, std::functi
 }
 
 void close_vcd_pull_trace_file(sc_core::sc_trace_file* tf) {
-    vcd_pull_trace_file* vcd_tf = static_cast<vcd_pull_trace_file*>(tf);
+    auto* vcd_tf = static_cast<vcd_pull_trace_file*>(tf);
     delete vcd_tf;
 }
 

@@ -14,11 +14,10 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TICK2TIME_H_
-#define _SCC_TICK2TIME_H_
+#ifndef SCC_TICK2TIME_H
+#define SCC_TICK2TIME_H
 
 //clang-format off
-#include "utilities.h"
 #include <systemc>
 #ifdef CWR_SYSTEMC
 #include "scml_clock/scml_clock_if.h"
@@ -66,4 +65,4 @@ private:
 };
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_TICK2TIME_H_ */
+#endif    /* SCC_TICK2TIME_H */

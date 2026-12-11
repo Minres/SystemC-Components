@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_SCV_TR_DB_H_
-#define _SCC_SCV_TR_DB_H_
+#ifndef SCC_SCV_TR_DB_H
+#define SCC_SCV_TR_DB_H
 #ifndef HAS_SCV
 namespace scv_tr {
 #endif
@@ -79,4 +79,4 @@ void scv_tr_ldb_init();
 #ifndef HAS_SCV
 }
 #endif
-#endif /* _SCC_SCV_TR_DB_H_ */
+#endif /* SCC_SCV_TR_DB_H */

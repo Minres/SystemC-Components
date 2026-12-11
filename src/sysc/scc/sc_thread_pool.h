@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef SYSC_SCC_SC_THREAD_POOL_H_
-#define SYSC_SCC_SC_THREAD_POOL_H_
+#ifndef SYSC_SCC_SC_THREAD_POOL_H
+#define SYSC_SCC_SC_THREAD_POOL_H
 #include "peq.h"
 #include <cci_configuration>
 #include <functional>
@@ -52,7 +52,7 @@ public:
     /**
      * \brief Destructor for the sc_thread_pool class.
      */
-    virtual ~sc_thread_pool();
+    ~sc_thread_pool() override;
     /**
      * \brief Execute the given function in a separate SC_THREAD.
      *
@@ -69,4 +69,4 @@ private:
 };
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* SYSC_SCC_SC_THREAD_POOL_H_ */
+#endif    /* SYSC_SCC_SC_THREAD_POOL_H */

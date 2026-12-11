@@ -14,10 +14,10 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TIME2TICK_H_
-#define _SCC_TIME2TICK_H_
+#ifndef SCC_TIME2TICK_H
+#define SCC_TIME2TICK_H
 
-#include "utilities.h"
+#include <systemc>
 
 /** \ingroup scc-sysc
  *  @{
@@ -55,4 +55,4 @@ private:
 };
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_TIME2TICK_H_ */
+#endif    /* SCC_TIME2TICK_H */

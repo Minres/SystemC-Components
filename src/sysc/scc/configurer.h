@@ -14,13 +14,14 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_CONFIGURER_H_
-#define _SYSC_CONFIGURER_H_
+#ifndef SYSC_CONFIGURER_H
+#define SYSC_CONFIGURER_H
 
 #include "report.h"
 #include "utilities.h"
 #include <cci_configuration>
 #include <regex>
+#include <utility>
 
 /** \ingroup scc-sysc
  *  @{
@@ -29,7 +30,7 @@
 //! @brief SCC SystemC utilities
 namespace scc {
 
-bool init_cci(std::string name = "Global Broker");
+bool init_cci(std::string const& name = "Global Broker");
 /**
  * @class configurer
  * @brief design configuration reader
@@ -59,7 +60,7 @@ public:
 
     configurer(configurer&&) = delete;
 
-    ~configurer();
+    ~configurer() override;
 
     configurer& operator=(const configurer&) = delete;
 
@@ -85,7 +86,7 @@ public:
                             std::vector<std::string> stop_list = std::vector<std::string>{}) {
         dump_file_name = file_name;
         this->with_description = with_description;
-        this->stop_list = stop_list;
+        this->stop_list = std::move(stop_list);
         this->complete = complete;
     }
     /**
@@ -110,7 +111,7 @@ public:
      * @param hier_name the hierarchical name of the property
      * @param value the value to put
      */
-    template <typename T> void set_value(std::string const& hier_name, T value) { set_value(hier_name, cci::cci_value(value)); }
+    template <typename T> void set_value(std::string const& hier_name, T const& value) { set_value(hier_name, cci::cci_value(value)); }
     /**
      * set a value of some property (sc_attribute or cci_param) directly
      *
@@ -137,7 +138,7 @@ public:
      * @return reference to the singleton
      */
     static configurer& get() {
-        configurer* inst = dynamic_cast<configurer*>(sc_core::sc_find_object("$$$configurer$$$"));
+        auto* inst = dynamic_cast<configurer*>(sc_core::sc_find_object("$$$configurer$$$"));
         if(!inst)
             SCCFATAL() << "No configurer instantiated when using it";
         return *inst;
@@ -161,7 +162,7 @@ protected:
     }
     void start_of_simulation() override;
     broker_t cci_broker;
-    void set_value(const std::string& hier_name, cci::cci_value value);
+    void set_value(const std::string& hier_name, cci::cci_value const& value);
     cci_param_cln cci2sc_attr;
     cci::cci_originator cci_originator;
     std::unique_ptr<ConfigHolder> root;
@@ -169,4 +170,4 @@ protected:
 
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SYSC_CONFIGURER_H_ */
+#endif    /* SYSC_CONFIGURER_H */

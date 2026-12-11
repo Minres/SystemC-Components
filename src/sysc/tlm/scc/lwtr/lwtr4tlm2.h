@@ -100,10 +100,10 @@ template <> struct value_converter<tlm::tlm_dmi::dmi_access_e> {
     }
 };
 
-template <class Archive> void record(Archive& ar, tlm::tlm_dmi const& u) {
+template <class ARCHIVE> void record(ARCHIVE& ar, tlm::tlm_dmi const& u) {
     ar& field("start_address", u.get_start_address()) & field("end_address", u.get_end_address()) & field("access", u.get_granted_access());
 }
-template <class Archive> void record(Archive& ar, tlm::tlm_generic_payload const& u) {
+template <class ARCHIVE> void record(ARCHIVE& ar, tlm::tlm_generic_payload const& u) {
     ar& field("command", u.get_command());
     ar& field("address", u.get_address());
     // ar & field("data_ptr", u.get_data_ptr());

@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_ITIES_H_
-#define _UTIL_ITIES_H_
+#ifndef UTIL_ITIES_H
+#define UTIL_ITIES_H
 
 #include <algorithm>
 #include <array>
@@ -71,20 +71,20 @@
  * @param v value from which the bytes are to be extracted
  * @return the extracted bit. It is of the same data type as the passed value
  */
-template <unsigned int bit, unsigned int width, typename T>
+template <unsigned int BIT, unsigned int WIDTH, typename T>
 CONSTEXPR typename std::enable_if<std::is_unsigned<T>::value, T>::type bit_sub(T v) {
-    static_assert((bit + width) <= 8 * sizeof(T), "Accessed slice out of bounds");
-    static_assert(width > 0, "Width needs to be >0");
-    static_assert(width < sizeof(T) * 8, "");
-    return (v >> bit) & ((T(1) << width) - 1);
+    static_assert((BIT + WIDTH) <= 8 * sizeof(T), "Accessed slice out of bounds");
+    static_assert(WIDTH > 0, "Width needs to be >0");
+    static_assert(WIDTH < sizeof(T) * 8, "");
+    return (v >> BIT) & ((T(1) << WIDTH) - 1);
 }
 
-template <unsigned int bit, unsigned int width, typename T>
+template <unsigned int BIT, unsigned int WIDTH, typename T>
 CONSTEXPR typename std::enable_if<std::is_signed<T>::value, T>::type bit_sub(T v) {
-    static_assert((bit + width) <= 8 * sizeof(T), "Accessed slice out of bounds");
-    static_assert(width > 0, "Width needs to be >0");
-    auto field = v >> bit;
-    return (field & ~(~T(1) << (width - 1) << 1)) - (field & (T(1) << (width - 1)) << 1);
+    static_assert((BIT + WIDTH) <= 8 * sizeof(T), "Accessed slice out of bounds");
+    static_assert(WIDTH > 0, "Width needs to be >0");
+    auto field = v >> BIT;
+    return (field & ~(~T(1) << (WIDTH - 1) << 1)) - (field & (T(1) << (WIDTH - 1)) << 1);
 }
 
 template <typename T> typename std::enable_if<std::is_unsigned<T>::value, T>::type bit_sub(T v, unsigned int bit, unsigned int width) {
@@ -125,17 +125,17 @@ template <typename T> struct bit_slice {
         value = (value & ~(mask << base)) | ((v & mask) << base);
         return *this;
     }
-    bit_slice<T>& operator=(bit_slice<T> const& _v) {
-        T v = static_cast<T>(_v);
+    bit_slice<T>& operator=(bit_slice<T> const& input) {
+        T v = static_cast<T>(input);
         T mask = ((T(1) << width) - 1);
         value = (value & ~(mask << base)) | ((v & mask) << base);
         return *this;
     }
 };
 
-template <unsigned offset, typename R, typename T> R _bit_comb(T v) { return v << offset; }
-template <unsigned offset, typename R, typename T, typename... Args> R _bit_comb(T first, Args... args) {
-    return (first << offset) + _bit_comb<offset + 8, R>(args...);
+template <unsigned OFFSET, typename R, typename T> R bit_comb_impl(T v) { return v << OFFSET; }
+template <unsigned OFFSET, typename R, typename T, typename... ARGS> R bit_comb_impl(T first, ARGS... args) {
+    return (first << OFFSET) + bit_comb_impl<OFFSET + 8, R>(args...);
 }
 /**
  * combines the integer arguments into a large integer in an platform independent way, the first argument is the least significant byte
@@ -146,7 +146,7 @@ template <unsigned offset, typename R, typename T, typename... Args> R _bit_comb
  * @param args the remaining parameters
  * @return the resulting integer value
  */
-template <typename R, typename T, typename... Args> R bit_comb(T first, Args... args) { return first + _bit_comb<8, R>(args...); }
+template <typename R, typename T, typename... ARGS> R bit_comb(T first, ARGS... args) { return first + bit_comb_impl<8, R>(args...); }
 
 /**
  * @brief sign-extend a given value
@@ -159,8 +159,8 @@ template <typename R, typename T, typename... Args> R bit_comb(T first, Args... 
 template <typename T, unsigned B> CONSTEXPR T signextend(const typename std::make_unsigned<T>::type x) {
     struct X {
         T x : B;
-        X(T x_)
-        : x(x_) {}
+        X(T x)
+        : x(x) {}
     } s(x);
     return s.x;
 }
@@ -175,12 +175,12 @@ template <typename T, unsigned B> CONSTEXPR T signextend(const typename std::mak
  * @param v
  * @return
  */
-template <unsigned int bit, unsigned int width, typename T> inline constexpr typename std::make_signed<T>::type signed_bit_sub(T v) {
+template <unsigned int BIT, unsigned int WIDTH, typename T> inline constexpr typename std::make_signed<T>::type signed_bit_sub(T v) {
 #if __cplusplus < 201402L
     return ((v << (sizeof(T) * 8 - bit - width)) >> (sizeof(T) * 8 - width));
 #else
-    typename std::make_signed<T>::type r = v << (sizeof(T) * 8 - bit - width);
-    typename std::make_signed<T>::type ret = (r >> (sizeof(T) * 8 - width));
+    typename std::make_signed<T>::type r = v << (sizeof(T) * 8 - BIT - WIDTH);
+    typename std::make_signed<T>::type ret = (r >> (sizeof(T) * 8 - WIDTH));
     return ret;
 #endif
 }
@@ -202,21 +202,21 @@ inline constexpr uint64_t operator""_TiB(unsigned long long val) { return val * 
 
 //! @brief SCC common utilities
 namespace util {
-template <typename T, typename... Args> std::unique_ptr<T> make_unique(Args&&... args) {
+template <typename T, typename... ARGS> std::unique_ptr<T> make_unique(ARGS&&... args) {
 #if __cplusplus < 201402L
-    return std::unique_ptr<T>(new T(std::forward<Args>(args)...));
+    return std::unique_ptr<T>(new T(std::forward<ARGS>(args)...));
 #else
-    return std::make_unique<T>(std::forward<Args>(args)...);
+    return std::make_unique<T>(std::forward<ARGS>(args)...);
 #endif
 }
 
 // according to
 // http://graphics.stanford.edu/~seander/bithacks.html#ZerosOnRightMultLookup
-static std::array<const int, 32> MultiplyDeBruijnBitPosition = {
+static std::array<const int, 32> multiply_de_bruijn_bit_position = {
     {0, 1, 28, 2, 29, 14, 24, 3, 30, 22, 20, 15, 25, 17, 4, 8, 31, 27, 13, 23, 21, 19, 16, 7, 26, 12, 18, 6, 11, 5, 10, 9}};
 template <size_t N> constexpr size_t find_first(std::bitset<N>& bits) {
     static_assert(N <= 32, "find_first only supports bitsets smaller than 33");
-    return MultiplyDeBruijnBitPosition[static_cast<uint32_t>((bits.to_ulong() & -bits.to_ulong()) * 0x077CB531U) >> 27];
+    return multiply_de_bruijn_bit_position[static_cast<uint32_t>((bits.to_ulong() & -bits.to_ulong()) * 0x077CB531U) >> 27];
 }
 template <typename T> T leftmost_one(T n) {
     for(T mask = 1; mask < sizeof(T) * 8; mask <<= 1)
@@ -311,13 +311,13 @@ inline std::vector<std::string> split(const std::string& s, char separator) {
 
 /*! note: delimiter cannot contain NUL characters
  */
-template <typename Range, typename Value = typename Range::value_type>
-std::string join(Range const& elements, char const* const delimiter) {
+template <typename RANGE, typename VALUE = typename RANGE::value_type>
+std::string join(RANGE const& elements, char const* const delimiter) {
     std::ostringstream os;
     auto b = std::begin(elements);
     auto e = std::end(elements);
     if(b != e) {
-        std::copy(b, std::prev(e), std::ostream_iterator<Value>(os, delimiter));
+        std::copy(b, std::prev(e), std::ostream_iterator<VALUE>(os, delimiter));
         b = std::prev(e);
     }
     if(b != e)
@@ -327,11 +327,11 @@ std::string join(Range const& elements, char const* const delimiter) {
 
 /*! note: imput is assumed to not contain NUL characters
  */
-template <typename Input, typename Output, typename Value = typename Output::value_type>
-void split(char delimiter, Output& output, Input const& input) {
+template <typename INPUT, typename OUTPUT, typename VALUE = typename OUTPUT::value_type>
+void split(char delimiter, OUTPUT& output, INPUT const& input) {
     for(auto cur = std::begin(input), beg = cur;; ++cur) {
         if(cur == std::end(input) || *cur == delimiter || !*cur) {
-            output.insert(std::end(output), Value(beg, cur));
+            output.insert(std::end(output), VALUE(beg, cur));
             if(cur == std::end(input) || !*cur)
                 break;
             beg = std::next(cur);
@@ -611,4 +611,4 @@ constexpr bool little =
 } // namespace endian
 } // namespace util
 /** @} */
-#endif /* _UTIL_ITIES_H_ */
+#endif /* UTIL_ITIES_H */

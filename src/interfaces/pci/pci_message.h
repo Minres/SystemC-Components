@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <ostream>
 #include <tlm>
+#include <util/attributes.h>
 #include <vector>
 
 namespace pci {
@@ -33,8 +34,8 @@ struct pci_message {
     std::vector<std::uint8_t> data;
     message_status status = message_status::incomplete;
 
-    bool valid() const;
-    bool is_ok() const { return status == message_status::success; }
+    SCC_NODISCARD bool valid() const;
+    SCC_NODISCARD bool is_ok() const { return status == message_status::success; }
 };
 
 const char* message_status_str(message_status status);
@@ -43,7 +44,7 @@ std::ostream& operator<<(std::ostream&, const pci_message&);
 /** Metadata for standard TLM message sockets. GP bytes carry the message data. */
 struct pci_message_extension : tlm::tlm_extension<pci_message_extension> {
     pci_message message;
-    tlm::tlm_extension_base* clone() const override { return new pci_message_extension(*this); }
+    SCC_NODISCARD tlm::tlm_extension_base* clone() const override { return new pci_message_extension(*this); }
     void copy_from(const tlm::tlm_extension_base& other) override { message = static_cast<const pci_message_extension&>(other).message; }
 };
 

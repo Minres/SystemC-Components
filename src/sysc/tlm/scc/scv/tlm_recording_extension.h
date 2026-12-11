@@ -14,10 +14,12 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCV4TLM_TLM_RECORDING_EXTENSION_H_
-#define _SCV4TLM_TLM_RECORDING_EXTENSION_H_
+#ifndef SCV4TLM_TLM_RECORDING_EXTENSION_H
+#define SCV4TLM_TLM_RECORDING_EXTENSION_H
 
 #include <array>
+#include <util/attributes.h>
+#include <utility>
 #ifdef HAS_SCV
 #include <scv.h>
 #else
@@ -64,15 +66,15 @@ public:
     /*! \brief clone the given extension and duplicate the SCV transaction handle.
      *
      */
-    virtual tlm_extension_base* clone() const {
-        tlm_recording_extension* t = new tlm_recording_extension(this->txHandle, this->creator);
+    SCC_NODISCARD tlm_extension_base* clone() const override {
+        auto* t = new tlm_recording_extension(this->txHandle, this->creator);
         return t;
     }
     /*! \brief copy data between extensions.
      *
      * \param from is the source extension.
      */
-    virtual void copy_from(tlm_extension_base const& from) {
+    void copy_from(tlm_extension_base const& from) override {
         txHandle = static_cast<tlm_recording_extension const&>(from).txHandle;
         creator = static_cast<tlm_recording_extension const&>(from).creator;
     }
@@ -83,9 +85,9 @@ public:
      * \param creator_ is the pointer to the owner of this extension (usually an
      * instance of scv_tlm2_recorder).
      */
-    tlm_recording_extension(SCVNS scv_tr_handle handle, void* creator_)
+    tlm_recording_extension(SCVNS scv_tr_handle const& handle, void* creator)
     : txHandle(handle)
-    , creator(creator_) {}
+    , creator(creator) {}
     /*! \brief accessor to the owner, the property is read only.
      *
      */

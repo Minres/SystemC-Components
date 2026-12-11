@@ -195,9 +195,7 @@ bool vcd_push_trace_file::trace_entry::notify() {
 std::string vcd_push_trace_file::obtain_name() {
     const char first_type_used = 'a';
     const int used_types_count = 'z' - 'a' + 1;
-    int result;
-
-    result = vcd_name_index;
+    auto result = vcd_name_index;
     char char6 = static_cast<char>(vcd_name_index % used_types_count);
 
     result = result / used_types_count;

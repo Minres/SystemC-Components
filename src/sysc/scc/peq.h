@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_PEQ_H_
-#define _SCC_PEQ_H_
+#ifndef SCC_PEQ_H
+#define SCC_PEQ_H
 
 #include <boost/optional.hpp>
 #include <deque>
@@ -63,7 +63,7 @@ template <class TYPE> struct peq : public sc_core::sc_object {
      * @brief destructor
      *
      */
-    ~peq();
+    ~peq() override;
     /**
      * @fn void notify(const TYPE&, const sc_core::sc_time&)
      * @brief non-blocking push.
@@ -123,7 +123,7 @@ template <class TYPE> struct peq : public sc_core::sc_object {
     boost::optional<TYPE> get_next() {
         if(m_scheduled_events.empty())
             return boost::none;
-        sc_core::sc_time now = sc_core::sc_time_stamp();
+        const auto& now = sc_core::sc_time_stamp();
         if(!m_scheduled_events.size() || m_scheduled_events.begin()->first > now) {
             if(m_scheduled_events.size())
                 m_event.notify(m_scheduled_events.begin()->first - now);
@@ -243,4 +243,4 @@ template <class TYPE> inline peq<TYPE>::~peq() {
 
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_PEQ_H_ */
+#endif    /* SCC_PEQ_H */

@@ -45,7 +45,7 @@ cci_broker::cci_broker(const std::string& name)
     sc_assert(name.length() > 0 && "Name must not be empty");
 }
 
-cci_broker::~cci_broker() {}
+cci_broker::~cci_broker() = default;
 
 cci_originator cci_broker::get_value_origin(const std::string& parname) const {
     if(sendToParent(parname)) {
@@ -185,7 +185,7 @@ void cci_broker::lock_preset_value(const std::string& parname) {
 static cci_broker broker("SCC Global Broker");
 #define STATIC_BROKER
 #endif
-bool init_cci(std::string name) {
+bool init_cci(std::string const& name) {
 #ifndef STATIC_BROKER
     thread_local cci_broker broker(name);
 #endif

@@ -74,6 +74,38 @@
                     "ignoreFailures": true
                 }
             ]
+        },
+        {
+            "type": "cppdbg",
+            "name": "nu router w. lat",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/build/Debug/tests/nu_router_xbar_lat/nu_router_xbar_lat",
+            "args": [
+                "non-uniform-xbar-with-latency m-x-n"
+            ],
+            "environment": [
+                {
+                    "name": "SCC_TEST_VERBOSE",
+                    "value": "7"
+                },
+                {
+                    "name": "SCC_TEST_TRACE",
+                    "value": "LWTR"
+                }
+            ],
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
+                }
+            ]
         }
     ]
 }

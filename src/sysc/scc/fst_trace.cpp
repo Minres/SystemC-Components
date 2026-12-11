@@ -45,8 +45,8 @@ inline unsigned get_bits(const char** literals) {
 
 struct fst_trace {
 
-    fst_trace(std::string const& nm, trace_type type, unsigned bits)
-    : name{nm}
+    fst_trace(std::string nm, trace_type type, unsigned bits)
+    : name{std::move(nm)}
     , bits{bits}
     , type{type} {}
 
@@ -56,7 +56,7 @@ struct fst_trace {
 
     virtual uintptr_t get_hash() = 0;
 
-    virtual ~fst_trace(){};
+    virtual ~fst_trace() = default;
 
     const std::string name;
     fstHandle fst_hndl{0};
@@ -67,10 +67,10 @@ struct fst_trace {
 };
 
 struct fst_trace_enum : public fst_trace {
-    fst_trace_enum(const unsigned int& object_, const std::string& name, const char** literals)
+    fst_trace_enum(const unsigned int& object, const std::string& name, const char** literals)
     : fst_trace(name, trace::WIRE, get_bits(literals))
-    , act_val(object_)
-    , old_val(object_)
+    , act_val(object)
+    , old_val(object)
     , literals{literals} {}
 
     uintptr_t get_hash() override { return reinterpret_cast<uintptr_t>(&act_val); }
@@ -92,10 +92,10 @@ struct fst_trace_enum : public fst_trace {
 };
 
 template <typename T, typename OT = T> struct fst_trace_t : public fst_trace {
-    fst_trace_t(const T& object_, const std::string& name, int width = -1)
-    : fst_trace(name, trace::traits<T>::get_type(), trace::traits<T>::get_bits(object_))
-    , act_val(object_)
-    , old_val(object_) {}
+    fst_trace_t(const T& object, const std::string& name, int width = -1)
+    : fst_trace(name, trace::traits<T>::get_type(), trace::traits<T>::get_bits(object))
+    , act_val(object)
+    , old_val(object) {}
 
     uintptr_t get_hash() override { return reinterpret_cast<uintptr_t>(&act_val); }
 
@@ -142,7 +142,7 @@ template <> void fst_trace_t<sc_dt::sc_int_base, sc_dt::sc_int_base>::record(voi
         rawdata.resize(old_val.length() + 1);
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex)
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     *rawdata_ptr = 0;
     fstWriterEmitValueChange(m_fst, fst_hndl, &rawdata[0]);
 }
@@ -152,7 +152,7 @@ template <> void fst_trace_t<sc_dt::sc_uint_base, sc_dt::sc_uint_base>::record(v
         rawdata.resize(old_val.length() + 1);
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex)
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     *rawdata_ptr = 0;
     fstWriterEmitValueChange(m_fst, fst_hndl, &rawdata[0]);
 }
@@ -162,7 +162,7 @@ template <> void fst_trace_t<sc_dt::sc_signed, sc_dt::sc_signed>::record(void* m
         rawdata.resize(old_val.length() + 1);
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex)
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     *rawdata_ptr = 0;
     fstWriterEmitValueChange(m_fst, fst_hndl, &rawdata[0]);
 }
@@ -172,7 +172,7 @@ template <> void fst_trace_t<sc_dt::sc_unsigned, sc_dt::sc_unsigned>::record(voi
         rawdata.resize(old_val.length() + 1);
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex)
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     *rawdata_ptr = 0;
     fstWriterEmitValueChange(m_fst, fst_hndl, &rawdata[0]);
 }
@@ -396,7 +396,7 @@ struct scope_stack {
             fstWriterSetScope(fst, FST_ST_VCD_SCOPE, scope_name ? scope_name : "SystemC", nullptr);
             for(auto& e : m_traces) {
                 auto hier_tokens = util::split(e.second->name, '.');
-                auto sig_name = hier_tokens.back();
+                const auto& sig_name = hier_tokens.back();
                 auto alias_it = alias_map.find(e.second->get_hash());
                 e.second->is_alias = alias_it != std::end(alias_map);
                 e.second->fst_hndl =
@@ -421,7 +421,7 @@ struct scope_stack {
 private:
     void add_trace_rec(std::vector<std::string>::iterator beg, std::vector<std::string>::iterator const& end, trace::fst_trace* trace) {
         if(std::distance(beg, end) == 1) {
-            m_traces.push_back(std::make_pair(*beg, trace));
+            m_traces.emplace_back(*beg, trace);
         } else {
             auto sc = m_scopes.find(*beg);
             if(sc == std::end(m_scopes))

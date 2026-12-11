@@ -17,34 +17,34 @@
 #include "bzip2_streambuf.h"
 
 util::bzip2_streambuf::bzip2_streambuf(const std::string& path)
-: file_(fopen(path.c_str(), "rb"))
-, buffer_(64 * 1024) {
-    if(!file_)
+: file(fopen(path.c_str(), "rb"))
+, buffer(size_t{64} * 1024) {
+    if(!file)
         throw std::runtime_error("fopen failed");
 
-    bz_ = BZ2_bzReadOpen(&bzerror_, file_, 0, 0, nullptr, 0);
-    if(bzerror_ != BZ_OK)
+    bz = BZ2_bzReadOpen(&bzerror, file, 0, 0, nullptr, 0);
+    if(bzerror != BZ_OK)
         throw std::runtime_error("BZ2_bzReadOpen failed");
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data());
+    setg(buffer.data(), buffer.data(), buffer.data());
 }
 
 util::bzip2_streambuf::~bzip2_streambuf() {
-    if(bz_)
-        BZ2_bzReadClose(&bzerror_, bz_);
+    if(bz)
+        BZ2_bzReadClose(&bzerror, bz);
 
-    if(file_)
-        fclose(file_);
+    if(file)
+        fclose(file);
 }
 
 auto util::bzip2_streambuf::underflow() -> int_type {
-    int n = BZ2_bzRead(&bzerror_, bz_, buffer_.data(), buffer_.size());
-    if(bzerror_ != BZ_OK && bzerror_ != BZ_STREAM_END)
+    int n = BZ2_bzRead(&bzerror, bz, buffer.data(), static_cast<int>(buffer.size()));
+    if(bzerror != BZ_OK && bzerror != BZ_STREAM_END)
         return traits_type::eof();
 
     if(n <= 0)
         return traits_type::eof();
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data() + n);
+    setg(buffer.data(), buffer.data(), buffer.data() + n);
     return traits_type::to_int_type(*gptr());
 }

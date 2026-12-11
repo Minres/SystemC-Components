@@ -1141,7 +1141,7 @@ public:
     }
 
 public:
-    T** _instance;
+    T** _instance{nullptr};
 };
 
 // ----------------------------------------
@@ -3328,8 +3328,8 @@ public:
     }
 
 private:
-    mutable bool _own_typed_ptr;
-    mutable scv_extensions<T>* _typed_ptr;
+    mutable bool _own_typed_ptr{false};
+    mutable scv_extensions<T>* _typed_ptr{nullptr};
     const scv_extensions<T>* _get_ptr() const;
     const scv_extensions<T>* _set_ptr() const;
 };
@@ -3533,7 +3533,7 @@ template <typename T, typename std::enable_if<std::is_pointer<T>::value, T>::typ
 const scv_extensions<T> scv_get_const_extensions(const T& d) {
     scv_extensions<T> e;
     e._set_instance((T*)&d);
-    e._set_instance_core_wrap(nullptr);
+    e._set_instance_core_wrap(nullptr); // NOLINT(clang-analyzer-optin.cplusplus.VirtualCall) -- e is fully constructed before this call.
     return e;
 }
 

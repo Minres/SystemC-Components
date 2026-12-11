@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_BZIP2_STREAMBUF_H_
-#define _UTIL_BZIP2_STREAMBUF_H_
+#ifndef UTIL_BZIP2_STREAMBUF_H
+#define UTIL_BZIP2_STREAMBUF_H
 
 #include <bzlib.h>
 #include <cctype>
@@ -39,24 +39,24 @@ protected:
     int_type underflow() override;
 
 private:
-    FILE* file_;
-    BZFILE* bz_;
-    int bzerror_;
-    std::vector<char> buffer_;
+    FILE* file;
+    BZFILE* bz;
+    int bzerror;
+    std::vector<char> buffer;
 };
 
 class bzip2_stream : public std::istream {
 public:
     bzip2_stream() = delete;
     explicit bzip2_stream(const std::string& path)
-    : std::istream(&buf_)
-    , buf_(path) {
-        rdbuf(&buf_);
+    : std::istream(&buf)
+    , buf(path) {
+        rdbuf(&buf);
     }
 
 private:
-    bzip2_streambuf buf_;
+    bzip2_streambuf buf;
 };
 
 } // namespace util
-#endif // _UTIL_BZIP2_STREAMBUF_H_
+#endif // UTIL_BZIP2_STREAMBUF_H

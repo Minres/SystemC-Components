@@ -43,7 +43,7 @@ public:
     tlm_utils::simple_initiator_socket<axi_target_base, scc::LT> isck{"isck"};
 #endif
     axi_target_base(const sc_core::sc_module_name& nm, axi::pe::axi_target_pe& pe);
-    virtual ~axi_target_base(){};
+    ~axi_target_base() override = default;
 
 protected:
     unsigned access(tlm::tlm_generic_payload& trans);
@@ -65,7 +65,7 @@ public:
         pe.set_operation_cb([this](tlm::tlm_generic_payload& trans) -> unsigned { return access(trans); });
     };
 
-    virtual ~axi_target(){};
+    ~axi_target() override = default;
 
     axi::pe::simple_target<BUSWIDTH> pe{"pe", tsck};
 };

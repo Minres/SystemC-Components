@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *******************************************************************************/
-#ifndef _SCC_CCI_PARAM_RESTRICTED_H_
-#define _SCC_CCI_PARAM_RESTRICTED_H_
+#ifndef SCC_CCI_PARAM_RESTRICTED_H
+#define SCC_CCI_PARAM_RESTRICTED_H
 
 #include <cci_configuration>
 #include <unordered_set>
@@ -231,7 +231,7 @@ template <typename T, cci::cci_param_mutable_type TM = cci::CCI_MUTABLE_PARAM> s
      * @param originator Originator of the parameter
      */
     template <typename RESTR>
-    cci_param_restricted(const std::string& name, const T& default_value, RESTR const& restr, cci::cci_broker_handle private_broker,
+    cci_param_restricted(const std::string& name, const T& default_value, RESTR const& restr, cci::cci_broker_handle const& private_broker,
                          const std::string& desc = "", cci::cci_name_type name_type = cci::CCI_RELATIVE_NAME,
                          const cci::cci_originator& originator = sc_core::sc_get_current_object() ? cci::cci_originator()
                                                                                                   : cci::cci_originator("sc_main"))
@@ -242,4 +242,4 @@ template <typename T, cci::cci_param_mutable_type TM = cci::CCI_MUTABLE_PARAM> s
     //@}
 };
 } // namespace scc
-#endif /* _SCC_CCI_PARAM_RESTRICTED_H_ */
+#endif /* SCC_CCI_PARAM_RESTRICTED_H */

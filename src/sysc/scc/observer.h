@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_OBSERVER_H_
-#define _SCC_OBSERVER_H_
+#ifndef SCC_OBSERVER_H
+#define SCC_OBSERVER_H
 
 #include <string>
 // needed for typedefs like sc_dt::int64
@@ -56,7 +56,7 @@ struct observer {
      */
     struct notification_handle {
         virtual bool notify() = 0;
-        virtual ~notification_handle() {}
+        virtual ~notification_handle() = default;
     };
     virtual notification_handle* observe(bool const& o, std::string const& nm) = 0;
     virtual notification_handle* observe(sc_dt::sc_bit const& o, std::string const& nm) = 0;
@@ -91,7 +91,7 @@ struct observer {
     virtual notification_handle* observe(sc_core::sc_time const& o, std::string const& nm) = 0;
     virtual notification_handle* observe(sc_core::sc_event const& o, std::string const& nm) = 0;
 #endif
-    virtual ~observer() {}
+    virtual ~observer() = default;
 };
 
 #define DECL_REGISTER_METHOD_A(tp)                                                                                                         \
@@ -293,4 +293,4 @@ DEFN_TRACE_FUNC_A(sc_dt::sc_fxnum_fast)
 
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_OBSERVER_H_ */
+#endif    /* SCC_OBSERVER_H */

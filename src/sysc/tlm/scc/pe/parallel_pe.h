@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_SCC_PE_PARALLEL_PE_H_
-#define _TLM_SCC_PE_PARALLEL_PE_H_
+#ifndef TLM_SCC_PE_PARALLEL_PE_H
+#define TLM_SCC_PE_PARALLEL_PE_H
 
 #include "intor_if.h"
 #include <deque>
@@ -80,7 +80,7 @@ public:
     /*!
      * virtual destructor
      */
-    virtual ~parallel_pe();
+    ~parallel_pe() override;
 
 private:
     void transport(tlm::tlm_generic_payload& payload, bool lt_transport = false) override;
@@ -95,4 +95,4 @@ private:
 } // namespace scc
 } /* namespace tlm */
 
-#endif /* _TLM_SCC_PE_PARALLEL_PE_H_ */
+#endif /* TLM_SCC_PE_PARALLEL_PE_H */

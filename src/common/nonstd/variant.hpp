@@ -1,3 +1,4 @@
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
 // Copyright 2016-2018 by Martin Moene
 //
 // https://github.com/martinmoene/variant-lite
@@ -2813,3 +2814,5 @@ struct hash<nonstd::variant<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T1
 #endif // variant_USES_STD_VARIANT
 
 #endif // NONSTD_VARIANT_LITE_HPP
+
+// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)

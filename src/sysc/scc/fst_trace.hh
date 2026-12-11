@@ -47,7 +47,7 @@ struct fst_trace_file : public sc_core::sc_trace_file,
 
     fst_trace_file(const char* name, std::function<bool()>& enable);
 
-    virtual ~fst_trace_file();
+    ~fst_trace_file() override;
 
 protected:
 #define DECL_TRACE_METHOD_A(tp) void trace(const tp& object, const std::string& name) override;
@@ -154,7 +154,7 @@ private:
         : compare_and_update{compare_and_update}
         , trc{trc}
         , that{owner} {}
-        virtual ~trace_entry() {}
+        ~trace_entry() override = default;
     };
     std::deque<trace_entry> all_traces;
     std::vector<trace_entry*> pull_traces;

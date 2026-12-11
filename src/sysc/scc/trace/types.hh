@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TRACE_TYPES_HH_
-#define _SCC_TRACE_TYPES_HH_
+#ifndef SCC_TRACE_TYPES_HH
+#define SCC_TRACE_TYPES_HH
 
 #include <sysc/datatypes/fx/fx.h>
 #include <sysc/tracing/sc_tracing_ids.h>
@@ -58,4 +58,4 @@ template <> inline unsigned traits<sc_dt::sc_fxnum_fast>::get_bits(sc_dt::sc_fxn
 } // namespace trace
 } // namespace scc
 
-#endif /* _SCC_TRACE_TYPES_HH_ */
+#endif /* SCC_TRACE_TYPES_HH */

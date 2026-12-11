@@ -1,5 +1,5 @@
-#ifndef __SCC_TLM_QK_GLOBAL_TIME_KEEPER_H__
-#define __SCC_TLM_QK_GLOBAL_TIME_KEEPER_H__
+#ifndef SCC_TLM_QK_GLOBAL_TIME_KEEPER_H
+#define SCC_TLM_QK_GLOBAL_TIME_KEEPER_H
 
 #include "types.h"
 #include <deque>
@@ -19,8 +19,9 @@ struct sc_time_syncronizer;
  * in that it is time wise always the last/slowest thread.
  *
  */
-struct global_time_keeper {
-    friend class sc_time_syncronizer;
+struct global_time_keeper { // NOLINT(clang-analyzer-optin.performance.Padding) -- SPSC queues deliberately align storage to avoid false
+                            // sharing.
+    friend struct sc_time_syncronizer;
     /**
      * @brief the maximum timestep the simulator is allowed to do if there are no future events
      *
@@ -55,7 +56,7 @@ struct global_time_keeper {
      * @param tick the absolute number of actual ticks
      */
     inline void update_client_time_ticks(size_t idx, uint64_t tick) {
-        client_coms_channels[idx].client2time_keeper.push(std::move(comms_entry{tick, std::move(callback_task())}));
+        client_coms_channels[idx].client2time_keeper.push(comms_entry{tick, callback_task()});
         update_it.store(true);
         std::unique_lock<std::mutex> lk(upd_mtx);
         update.notify_all();
@@ -68,7 +69,7 @@ struct global_time_keeper {
      * @param task the task to be executed in the SystemC kernel. It shall return the time it used for execution
      */
     inline void schedule_task(size_t idx, std::packaged_task<sc_core::sc_time(void)>&& task, uint64_t when) {
-        client_coms_channels[idx].client2time_keeper.push(std::move(comms_entry{when, std::move(task)}));
+        client_coms_channels[idx].client2time_keeper.push(comms_entry{when, std::move(task)});
         update_it.store(true);
         std::unique_lock<std::mutex> lk(upd_mtx);
         update.notify_all();
@@ -85,7 +86,7 @@ struct global_time_keeper {
      * @param tick the absolute number of actual SystemC ticks
      */
     inline void update_sc_time_ticks(uint64_t tick) {
-        sc_coms_channel.client2time_keeper.push(std::move(comms_entry{tick, std::move(callback_task())}));
+        sc_coms_channel.client2time_keeper.push(comms_entry{tick, callback_task()});
         update_it.store(true);
         std::unique_lock<std::mutex> lk(upd_mtx);
         update.notify_all();
@@ -94,10 +95,12 @@ struct global_time_keeper {
 protected:
     global_time_keeper();
 
+public:
     global_time_keeper(global_time_keeper const&) = delete;
 
     global_time_keeper(global_time_keeper&&) = delete;
 
+protected:
     ~global_time_keeper();
 
     void start();
@@ -121,4 +124,4 @@ protected:
 } // namespace qk
 } // namespace scc
 } // namespace tlm
-#endif // __SCC_TLM_QK_GLOBAL_TIME_KEEPER_H__
+#endif // SCC_TLM_QK_GLOBAL_TIME_KEEPER_H

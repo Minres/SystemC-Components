@@ -14,10 +14,11 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef INCL_SYSC_CORE_SC_LOGIC_7_H_
-#define INCL_SYSC_CORE_SC_LOGIC_7_H_
+#ifndef INCL_SYSC_CORE_SC_LOGIC_7_H
+#define INCL_SYSC_CORE_SC_LOGIC_7_H
 #include <array>
 #include <cstdio>
+#include <util/attributes.h>
 
 #include "sysc/datatypes/bit/sc_bit.h"
 #include "sysc/kernel/sc_macros.h"
@@ -126,6 +127,7 @@ public:
 
     // (bitwise) assignment operators
 
+// NOLINTBEGIN(bugprone-macro-parentheses) -- These macros accept declaration tokens or stream insertion chains.
 #define DEFN_ASN_OP_T(op, tp)                                                                                                              \
     sc_logic_7& operator op(tp v) {                                                                                                        \
         *this op sc_logic_7(v);                                                                                                            \
@@ -186,18 +188,18 @@ public:
 
     // explicit conversions
 
-    sc_logic_7_value_t value() const { return m_val; }
+    SCC_NODISCARD sc_logic_7_value_t value() const { return m_val; }
 
-    bool is_01() const { return ((int)m_val == Log_0 || (int)m_val == Log_1); }
+    SCC_NODISCARD bool is_01() const { return ((int)m_val == Log_0 || (int)m_val == Log_1); }
 
-    bool to_bool() const {
+    SCC_NODISCARD bool to_bool() const {
         if(!is_01()) {
             invalid_01();
         }
         return ((int)m_val != Log_0);
     }
 
-    char to_char() const { return logic_to_char[m_val]; }
+    SCC_NODISCARD char to_char() const { return logic_to_char[m_val]; }
 
     // other methods
 
@@ -285,4 +287,5 @@ extern const sc_logic_7 SC_LOGIC7_X;
 } // namespace dt
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* INCL_SYSC_CORE_SC_LOGIC_7_H_ */
+// NOLINTEND(bugprone-macro-parentheses)
+#endif /* INCL_SYSC_CORE_SC_LOGIC_7_H */

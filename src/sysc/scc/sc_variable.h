@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_SC_VARIABLE_H_
-#define _SCC_SC_VARIABLE_H_
+#ifndef SCC_SC_VARIABLE_H
+#define SCC_SC_VARIABLE_H
 
 #include "observer.h"
 #include "report.h"
@@ -26,6 +26,8 @@
 #include <sysc/kernel/sc_event.h>
 #include <sysc/kernel/sc_simcontext.h>
 #include <sysc/tracing/sc_trace.h>
+#include <util/attributes.h>
+#include <utility>
 
 #ifndef SC_API
 #define SC_API
@@ -68,7 +70,7 @@ struct sc_variable_b : sc_core::sc_object {
      *
      * @return the kind string
      */
-    const char* kind() const { return "sc_variable"; }
+    const char* kind() const override { return "sc_variable"; }
     /**
      * @fn std::string to_string()const
      * @brief retrieve the textual representation of the value
@@ -120,7 +122,7 @@ template <typename T> struct sc_variable : public sc_variable_b {
     sc_variable(sc_variable<T>&&) = delete;
     sc_variable& operator=(sc_variable<T>&& other) = delete;
 
-    virtual ~sc_variable() = default;
+    ~sc_variable() override = default;
     /**
      * @fn std::string to_string()const
      * @brief create a textual representation of the wrapped value
@@ -317,7 +319,7 @@ template <> struct sc_variable<bool> : public sc_variable_b {
     sc_variable(sc_variable<bool> const&) = delete;
     sc_variable(sc_variable<bool>&&) = delete;
     sc_variable& operator=(sc_variable<bool>&& other) = delete;
-    virtual ~sc_variable() = default;
+    ~sc_variable() override = default;
     std::string to_string() const override {
         std::stringstream ss;
         ss << value;
@@ -371,22 +373,22 @@ private:
  */
 template <typename T> struct sc_variable_vector {
 
-    sc_variable_vector(std::string const& name, size_t size)
-    : name(name)
+    sc_variable_vector(std::string name, size_t size)
+    : name(std::move(name))
     , values(size)
     , creator{} {}
 
-    sc_variable_vector(std::string const& name, size_t size, T const& def_val)
-    : name(name) {
+    sc_variable_vector(std::string name, size_t size, T const& def_val)
+    : name(std::move(name)) {
         resize(size, def_val);
     }
 
-    sc_variable_vector(std::string const& name, size_t size, std::function<sc_variable<T>*(char const*, size_t)> creator)
-    : name(name)
+    sc_variable_vector(std::string name, size_t size, std::function<sc_variable<T>*(char const*, size_t)> creator)
+    : name(std::move(name))
     , values(size)
     , creator(std::move(creator)) {}
 
-    size_t size() const { return values.size(); }
+    SCC_NODISCARD size_t size() const { return values.size(); }
 
     void resize(size_t sz) {
         assert(!sc_core::sc_get_curr_simcontext()->elaboration_done());
@@ -397,7 +399,6 @@ template <typename T> struct sc_variable_vector {
         assert(!sc_core::sc_get_curr_simcontext()->elaboration_done());
         auto old_size = values.size();
         values.resize(sz);
-        auto idx = 0U;
         for(size_t i = old_size; i < sz; ++i) {
             std::stringstream ss;
             ss << name << "(" << i << ")";
@@ -405,7 +406,7 @@ template <typename T> struct sc_variable_vector {
         }
     }
 
-    bool is_valid(size_t idx) const { return values.size() > idx && values.at(idx) != nullptr; }
+    SCC_NODISCARD bool is_valid(size_t idx) const { return values.size() > idx && values.at(idx) != nullptr; }
 
     sc_variable<T>& operator[](size_t idx) {
         auto& ret = values.at(idx);
@@ -462,7 +463,7 @@ template <typename T> struct sc_ref_variable : public sc_variable_b {
     , value(value)
     , active_notification(active_notification) {}
 
-    virtual ~sc_ref_variable() = default;
+    ~sc_ref_variable() override = default;
     /**
      * @fn std::string to_string()const
      * @brief create a textual representation of the wrapped value
@@ -533,7 +534,7 @@ template <typename T> struct sc_ref_variable_masked : public sc_variable_b {
     , value(value)
     , mask((1 << width) - 1) {}
 
-    virtual ~sc_ref_variable_masked() = default;
+    ~sc_ref_variable_masked() override = default;
 
     std::string to_string() const override {
         std::stringstream ss;
@@ -557,4 +558,4 @@ template <class T> inline void sc_trace(sc_trace_file* tf, const ::scc::sc_ref_v
 
 } // namespace sc_core
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_SC_VARIABLE_H_ */
+#endif    /* SCC_SC_VARIABLE_H */

@@ -39,6 +39,22 @@
             }
         },
         {
+            "name": "DebugWithChecks",
+            "inherits": "Base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "ENABLE_CLANG_TIDY": "ON"
+            }
+        },
+        {
+            "name": "DebugCXX14",
+            "inherits": "Base",
+            "cacheVariables": {
+                "CMAKE_CXX_STANDARD": "14",
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
             "name": "DebugCXX20",
             "inherits": "Base",
             "cacheVariables": {

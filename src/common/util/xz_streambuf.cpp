@@ -18,45 +18,45 @@
 #include <cstdint>
 
 util::xz_streambuf::xz_streambuf(const std::string& path)
-: file_(fopen(path.c_str(), "rb"))
-, buffer_(64 * 1024)
-, inbuf_(64 * 1024) {
-    if(!file_)
+: file(fopen(path.c_str(), "rb"))
+, buffer(size_t{64} * 1024)
+, inbuf(size_t{64} * 1024) {
+    if(!file)
         throw std::runtime_error("fopen failed");
 
-    auto res = lzma_stream_decoder(&strm_, UINT64_MAX, 0);
+    auto res = lzma_stream_decoder(&strm, UINT64_MAX, 0);
     if(res != LZMA_OK)
         throw std::runtime_error("initialization of lzma_stream failed");
-    setg(buffer_.data(), buffer_.data(), buffer_.data());
+    setg(buffer.data(), buffer.data(), buffer.data());
 }
 
 util::xz_streambuf::~xz_streambuf() {
-    lzma_end(&strm_);
-    if(file_)
-        fclose(file_);
+    lzma_end(&strm);
+    if(file)
+        fclose(file);
 }
 
 auto util::xz_streambuf::underflow() -> int_type {
-    strm_.next_out = reinterpret_cast<uint8_t*>(buffer_.data());
-    strm_.avail_out = buffer_.size();
-    while(strm_.avail_out > 0) {
-        if(strm_.avail_in == 0) {
-            strm_.next_in = reinterpret_cast<uint8_t*>(inbuf_.data());
-            strm_.avail_in = fread(inbuf_.data(), 1, inbuf_.size(), file_);
-            if(strm_.avail_in == 0)
+    strm.next_out = reinterpret_cast<uint8_t*>(buffer.data());
+    strm.avail_out = buffer.size();
+    while(strm.avail_out > 0) {
+        if(strm.avail_in == 0) {
+            strm.next_in = reinterpret_cast<uint8_t*>(inbuf.data());
+            strm.avail_in = fread(inbuf.data(), 1, inbuf.size(), file);
+            if(strm.avail_in == 0)
                 break;
         }
-        lzma_ret ret = lzma_code(&strm_, LZMA_RUN);
+        lzma_ret ret = lzma_code(&strm, LZMA_RUN);
         if(ret == LZMA_STREAM_END)
             break;
 
         if(ret != LZMA_OK)
             return traits_type::eof();
     }
-    size_t produced = buffer_.size() - strm_.avail_out;
+    size_t produced = buffer.size() - strm.avail_out;
     if(produced == 0)
         return traits_type::eof();
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data() + produced);
+    setg(buffer.data(), buffer.data(), buffer.data() + produced);
     return traits_type::to_int_type(*gptr());
 }

@@ -27,6 +27,7 @@
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 #if defined(WIN32)
 #include <array>
@@ -56,10 +57,10 @@ enum log_level { LEVELS(DO_ENUM) DBGTRACE = TRACEALL };
  * @param logLevel the integer
  * @return the log level
  */
-inline log_level as_log_level(int logLevel) {
-    assert(logLevel >= NONE && logLevel <= TRACEALL);
+inline log_level as_log_level(int level) {
+    assert(level >= NONE && level <= TRACEALL);
     std::array<const log_level, 8> m = {{NONE, FATAL, ERR, WARN, INFO, DEBUG, TRACE, TRACEALL}};
-    return m[logLevel];
+    return m[level];
 }
 /**
  * read a log level from input stream e.g. used by boost::lexical_cast
@@ -70,7 +71,7 @@ inline log_level as_log_level(int logLevel) {
 inline std::istream& operator>>(std::istream& is, log_level& val) {
     std::string buf;
     is >> buf;
-    for(auto i = 0U; i <= log_level::TRACEALL; ++i) {
+    for(int i = 0; i <= log_level::TRACEALL; ++i) {
         if(strcmp(buf.c_str(), buffer[i]) == 0) {
             val = as_log_level(i);
             return is;
@@ -86,7 +87,7 @@ inline std::string now_time();
 
 struct LoggerCallbacks {
     using log_cb = std::function<void(log_level, std::string const&, std::string const&)>;
-    static void set_output_cb(log_cb cb) { _get_output_cb() = cb; }
+    static void set_output_cb(log_cb cb) { _get_output_cb() = std::move(cb); }
     static log_cb& get_output_cb() { return _get_output_cb(); }
 
 private:
@@ -211,8 +212,8 @@ protected:
      * @return the logging level
      */
     static std::atomic<log_level>& reporting_level() {
-        static std::atomic<log_level> reportingLevel{WARN};
-        return reportingLevel;
+        static std::atomic<log_level> reporting_level{WARN};
+        return reporting_level;
     }
     std::atomic<log_level>& get_last_log_level() {
         static std::atomic<log_level> level{TRACE};
@@ -233,13 +234,13 @@ public:
      * @return the file handle
      */
     static std::atomic<FILE*>& stream() {
-        static std::atomic<FILE*> pStream{stdout};
-        return pStream;
+        static std::atomic<FILE*> p_stream{stdout};
+        return p_stream;
     }
 
     static std::atomic<std::ostream*>& ostream() {
-        static std::atomic<std::ostream*> oStream{nullptr};
-        return oStream;
+        static std::atomic<std::ostream*> o_stream{nullptr};
+        return o_stream;
     }
     /**
      * write an output string to the file
@@ -253,10 +254,10 @@ public:
         if(ostr) {
             *ostr << msg;
         } else {
-            FILE* pStream = stream();
-            if(pStream) {
-                fprintf(pStream, "%s", msg.c_str());
-                fflush(pStream);
+            FILE* p_stream = stream();
+            if(p_stream) {
+                fprintf(p_stream, "%s", msg.c_str());
+                fflush(p_stream);
             }
         }
     }
@@ -282,10 +283,11 @@ struct DEFAULT {
 #define FILELOG_MAX_LEVEL ::logging::TRACE
 #endif
 
-#define _LOGGER(CATEGORY) ::logging::Log<::logging::Output2FILE<CATEGORY>>
-#define LOGGER(CATEGORY) _LOGGER(::logging::CATEGORY)
-#define _LOG_OUTPUT(CATEGORY) ::logging::Output2FILE<CATEGORY>
-#define LOG_OUTPUT(CATEGORY) _LOG_OUTPUT(::logging::CATEGORY)
+// NOLINTBEGIN(bugprone-macro-parentheses) -- These macros accept declaration tokens or stream insertion chains.
+#define LOGGER_IMPL(CATEGORY) ::logging::Log<::logging::Output2FILE<CATEGORY>>
+#define LOGGER(CATEGORY) LOGGER_IMPL(::logging::CATEGORY)
+#define LOG_OUTPUT_IMPL(CATEGORY) ::logging::Output2FILE<CATEGORY>
+#define LOG_OUTPUT(CATEGORY) LOG_OUTPUT_IMPL(::logging::CATEGORY)
 
 #ifndef LOG
 #define LOG(LEVEL)                                                                                                                         \
@@ -304,13 +306,13 @@ struct DEFAULT {
     LOGGER(DEFAULT)().get(::logging::LEVEL, TYPE)
 // This macro extracts the third argument (NAME) based on how many arguments are passed. It is used to route to the correct implementation.
 #define GET_CPPLOG_MACRO(_1, _2, NAME, ...) NAME
-// call the respective macro
-#define CPPLOG(...) GET_CPPLOG_MACRO(__VA_ARGS__, CPPLOG2, CPPLOG1)(__VA_ARGS__)
+// The sentinel keeps the variadic selector nonempty in C++14.
+#define CPPLOG(...) GET_CPPLOG_MACRO(__VA_ARGS__, CPPLOG2, CPPLOG1, 0)(__VA_ARGS__)
 
 #ifndef CLOG
 #define NSCLOG(LEVEL, CATEGORY)                                                                                                            \
-    if(::logging::LEVEL <= _LOGGER(CATEGORY)::get_reporting_level() && _LOG_OUTPUT(CATEGORY)::stream())                                    \
-    _LOGGER(CATEGORY)().get(::logging::LEVEL, CATEGORY::name)
+    if(::logging::LEVEL <= LOGGER(CATEGORY)::get_reporting_level() && LOG_OUTPUT(CATEGORY)::stream())                                      \
+    LOGGER(CATEGORY)().get(::logging::LEVEL, CATEGORY::name)
 #define CLOG(LEVEL, CATEGORY) NSCLOG(LEVEL, ::logging::CATEGORY)
 #endif
 #if defined(WIN32)
@@ -374,3 +376,5 @@ template <typename T> std::ostream& operator<<(std::ostream& stream, const std::
             std::terminate();                                                                                                              \
         }                                                                                                                                  \
     } while(false)
+
+// NOLINTEND(bugprone-macro-parentheses)

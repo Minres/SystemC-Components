@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _BUS_AHB_PE_TARGET_H_
-#define _BUS_AHB_PE_TARGET_H_
+#ifndef BUS_AHB_PE_TARGET_H
+#define BUS_AHB_PE_TARGET_H
 
 #ifndef SC_INCLUDE_DYNAMIC_PROCESSES
 #define SC_INCLUDE_DYNAMIC_PROCESSES
@@ -84,7 +84,7 @@ public:
      * @param cb the callback function
      */
 
-    void set_operation_cb(std::function<unsigned(payload_type& trans)> cb) { operation_cb = cb; }
+    void set_operation_cb(std::function<unsigned(payload_type& trans)> cb) { operation_cb = std::move(cb); }
     /**
      *
      * @param trans
@@ -103,6 +103,7 @@ protected:
     explicit ahb_target_b(const sc_core::sc_module_name& nm,
                           sc_core::sc_port_b<tlm::tlm_bw_transport_if<tlm::tlm_base_protocol_types>>& port, size_t transfer_width);
 
+public:
     ahb_target_b() = delete;
 
     ahb_target_b(ahb_target_b const&) = delete;
@@ -113,6 +114,7 @@ protected:
 
     ahb_target_b& operator=(ahb_target_b&&) = delete;
 
+protected:
     void send_resp_thread();
 
     sc_core::sc_port_b<tlm::tlm_bw_transport_if<tlm::tlm_base_protocol_types>>& socket_bw;
@@ -167,4 +169,4 @@ private:
 } // namespace pe
 } // namespace ahb
 
-#endif // _BUS_AHB_PE_TARGET_H_
+#endif // BUS_AHB_PE_TARGET_H

@@ -14,12 +14,13 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _AHB_TLM_H_
-#define _AHB_TLM_H_
+#ifndef AHB_TLM_H
+#define AHB_TLM_H
 
 #include <array>
 #include <cstdint>
 #include <tlm>
+#include <util/attributes.h>
 
 //! TLM2.0 components modeling AHB
 namespace ahb {
@@ -27,7 +28,7 @@ namespace ahb {
 /**
  * helper function to allow SFINAE
  */
-template <typename Enum> struct enable_for_enum { static const bool value = false; };
+template <typename ENUM> struct enable_for_enum { static const bool value = false; };
 /**
  * helper function to convert integer into class enums
  * @param t
@@ -74,31 +75,31 @@ enum class burst_e : uint8_t { SINGLE = 0x0, INCR = 0x1, WRAP4 = 0x2, INCR4 = 0x
 
 struct ahb_extension : public tlm::tlm_extension<ahb_extension> {
     // HPROT[0]
-    bool is_instruction() const;
+    SCC_NODISCARD bool is_instruction() const;
     void set_instruction(bool = true);
     // HPROT[1]
-    bool is_privileged() const;
+    SCC_NODISCARD bool is_privileged() const;
     void set_privileged(bool = true);
     // HPROT[2]
     void set_bufferable(bool = true);
-    bool is_bufferable() const;
+    SCC_NODISCARD bool is_bufferable() const;
     // HPROT[3]
     void set_cacheable(bool = true);
-    bool is_cacheable() const;
+    SCC_NODISCARD bool is_cacheable() const;
     // HLOCK
-    bool is_locked() const;
+    SCC_NODISCARD bool is_locked() const;
     void set_locked(bool = true);
     // HTRANS[1]
-    bool is_seq() const;
+    SCC_NODISCARD bool is_seq() const;
     void set_seq(bool = true);
 
-    uint8_t get_protection() const;
+    SCC_NODISCARD uint8_t get_protection() const;
     void set_protection(uint8_t);
 
-    burst_e get_burst() const;
+    SCC_NODISCARD burst_e get_burst() const;
     void set_burst(burst_e);
 
-    resp_e get_resp() const;
+    SCC_NODISCARD resp_e get_resp() const;
     void set_resp(resp_e);
 
     ahb_extension() = default;
@@ -108,7 +109,7 @@ struct ahb_extension : public tlm::tlm_extension<ahb_extension> {
      * @brief the clone function to create deep copies of
      * @return pointer to heap-allocated extension
      */
-    tlm::tlm_extension_base* clone() const override;
+    SCC_NODISCARD tlm::tlm_extension_base* clone() const override;
     /**
      * @brief deep copy all values from ext
      * @param ext
@@ -197,4 +198,4 @@ inline void ahb_extension::copy_from(const tlm::tlm_extension_base& ext) {
 }
 } // namespace ahb
 
-#endif /* _AHB_TLM_H_ */
+#endif /* AHB_TLM_H */

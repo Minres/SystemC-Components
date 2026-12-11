@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_IHEX_PARSER_H_
-#define _UTIL_IHEX_PARSER_H_
+#ifndef UTIL_IHEX_PARSER_H
+#define UTIL_IHEX_PARSER_H
 
 #include "nonstd/span.h"
 #include <cstdint>

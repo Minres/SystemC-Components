@@ -14,14 +14,14 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_SCC_MEMORY_MAP_COLLECTOR_H_
-#define _TLM_SCC_MEMORY_MAP_COLLECTOR_H_
+#ifndef TLM_SCC_MEMORY_MAP_COLLECTOR_H
+#define TLM_SCC_MEMORY_MAP_COLLECTOR_H
 
 #include <cstdint>
 #include <limits>
-#include <sstream>
 #include <stdexcept>
 #include <tlm>
+#include <util/attributes.h>
 
 //! @brief SystemC TLM
 namespace tlm {
@@ -36,16 +36,16 @@ struct memory_node {
     : start(start)
     , end(end) {}
     memory_node() = default;
-    std::string to_string(const std::string& prefix = "") const;
+    SCC_NODISCARD std::string to_string(const std::string& prefix = "") const;
 };
 
 struct memory_map_extension : tlm::tlm_extension<memory_map_extension> {
-    tlm_extension_base* clone() const override { return new memory_map_extension(*this); }
+    SCC_NODISCARD tlm_extension_base* clone() const override { return new memory_map_extension(*this); }
     void copy_from(tlm_extension_base const& from) override { throw std::runtime_error("copying of memory_map_extension not allowed"); }
 
     memory_map_extension(memory_node& node)
     : node(node) {}
-    ~memory_map_extension() {}
+    ~memory_map_extension() override = default;
 
     memory_node& node;
     uint64_t offset{0};
@@ -59,9 +59,9 @@ memory_node gather_memory(sc_core::sc_port_b<tlm::tlm_fw_transport_if<TYPES>>& p
     trans.set_extension(&ext);
     port->transport_dbg(trans);
     trans.set_extension<memory_map_extension>(nullptr);
-    return std::move(root);
+    return root;
 }
 
 } // namespace scc
 } // namespace tlm
-#endif // _TLM_SCC_MEMORY_MAP_COLLECTOR_H_
+#endif // TLM_SCC_MEMORY_MAP_COLLECTOR_H

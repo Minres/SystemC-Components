@@ -17,24 +17,24 @@
 #include "gzip_streambuf.h"
 
 util::gzip_streambuf::gzip_streambuf(const std::string& path)
-: gz_(gzopen(path.c_str(), "rb"))
-, buffer_(64 * 1024) {
-    if(!gz_)
+: gz(gzopen(path.c_str(), "rb"))
+, buffer(size_t{64} * 1024) {
+    if(!gz)
         throw std::runtime_error("gzopen failed");
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data());
+    setg(buffer.data(), buffer.data(), buffer.data());
 }
 
 util::gzip_streambuf::~gzip_streambuf() {
-    if(gz_)
-        gzclose(gz_);
+    if(gz)
+        gzclose(gz);
 }
 
 auto util::gzip_streambuf::underflow() -> int_type {
-    int n = gzread(gz_, buffer_.data(), buffer_.size());
+    int n = gzread(gz, buffer.data(), buffer.size());
     if(n <= 0)
         return traits_type::eof();
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data() + n);
+    setg(buffer.data(), buffer.data(), buffer.data() + n);
     return traits_type::to_int_type(*gptr());
 }

@@ -59,16 +59,16 @@ using namespace scc;
 
 namespace {
 struct char_equal_to : public std::equal_to<char const*> {
-    bool operator()(char const* __x, char const* __y) const { return strcmp(__x, __y) == 0; }
+    bool operator()(char const* x, char const* y) const { return strcmp(x, y) == 0; }
 };
 
 struct char_hash {
     // BKDR hash algorithm
     uint64_t operator()(char const* str) const {
-        constexpr unsigned int seed = 131; // 31  131 1313 13131131313 etc//
+        constexpr unsigned int SEED = 131; // 31  131 1313 13131131313 etc//
         uint64_t hash = 0;
         while(*str) {
-            hash = (hash * seed) + (*str);
+            hash = (hash * SEED) + (*str);
             str++;
         }
         return hash;
@@ -281,7 +281,8 @@ void report_handler(const sc_report& rep, const sc_actions& actions) {
         if((actions & SC_DISPLAY) && (!log_cfg.file_logger || rep.get_verbosity() < SC_HIGH))
             try {
                 log2logger(*log_cfg.console_logger, rep, log_cfg);
-            } catch(const spdlog::spdlog_ex& e) {
+            } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
+                // Logging failure must not mask the requested SystemC action.
             }
         if((actions & SC_LOG) && log_cfg.file_logger) {
             scc::LogConfig lcfg(log_cfg);
@@ -294,14 +295,15 @@ void report_handler(const sc_report& rep, const sc_actions& actions) {
     if(actions & SC_STOP) {
         try {
             flush_loggers();
-        } catch(const spdlog::spdlog_ex& e) {
+        } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
+                                              // Logging failure must not mask the requested SystemC action.
         }
 #if SYSTEMC_VERSION < 20241015
-        static const int stop_expr = sc_core::SC_START_OF_SIMULATION | SC_RUNNING | SC_PAUSED;
+        static constexpr int STOP_EXPR = sc_core::SC_START_OF_SIMULATION | SC_RUNNING | SC_PAUSED;
 #else
-        static constexpr int stop_expr = sc_core::SC_START_OF_SIMULATION | SC_RUNNING | SC_PAUSED | SC_SUSPENDED;
+        static constexpr int STOP_EXPR = sc_core::SC_START_OF_SIMULATION | SC_RUNNING | SC_PAUSED | SC_SUSPENDED;
 #endif
-        if((sc_get_status() & stop_expr) && !sc_stop_called) {
+        if((sc_get_status() & STOP_EXPR) && !sc_stop_called) {
             sc_stop();
             sc_stop_called = true;
         }
@@ -309,7 +311,8 @@ void report_handler(const sc_report& rep, const sc_actions& actions) {
     if(actions & SC_ABORT) {
         try {
             flush_loggers();
-        } catch(const spdlog::spdlog_ex& e) {
+        } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
+                                              // Logging failure must not mask the requested SystemC action.
         }
         spdlog::shutdown();
         abort();
@@ -317,14 +320,16 @@ void report_handler(const sc_report& rep, const sc_actions& actions) {
     if(actions & SC_THROW) {
         try {
             flush_loggers();
-        } catch(const spdlog::spdlog_ex& e) {
+        } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
+                                              // Logging failure must not mask the requested SystemC action.
         }
         throw rep;
     }
     if(sc_time_stamp().value() && !sc_is_running()) {
         try {
             flush_loggers();
-        } catch(const spdlog::spdlog_ex& e) {
+        } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
+                                              // Logging failure must not mask the requested SystemC action.
         }
     }
 }
@@ -374,7 +379,6 @@ static const array<sc_verbosity, 8> verbosity = {SC_NONE,   // scc::log::NONE
 
 auto scc::stream_redirection::sync() -> int {
     if(level <= log_cfg.level) {
-        auto timestr = time2string(sc_time_stamp());
         istringstream buf(str());
         string line;
         while(getline(buf, line)) {

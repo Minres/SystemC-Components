@@ -14,12 +14,13 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef TLM_RECORDER_REGISTRY_H_
-#define TLM_RECORDER_REGISTRY_H_
+#ifndef TLM_RECORDER_REGISTRY_H
+#define TLM_RECORDER_REGISTRY_H
 
 #include <memory>
 #include <tlm>
 #include <unordered_set>
+#include <util/attributes.h>
 #include <util/delegate.h>
 #ifdef HAS_SCV
 #include <scv.h>
@@ -72,7 +73,7 @@ struct tlm_extension_record_registry {
 
     bool is_ext_registered(size_t id) { return id == 0 || (id < ext_rec.size() && ext_rec[id]); }
 
-    size_t size() const { return ext_rec.size(); }
+    SCC_NODISCARD size_t size() const { return ext_rec.size(); }
 
     typename recording_vector::iterator begin() { return ext_rec.begin(); }
 
@@ -173,4 +174,4 @@ private:
 } // namespace scv
 } // namespace scc
 } // namespace tlm
-#endif /* TLM_RECORDER_REGISTRY_H_ */
+#endif /* TLM_RECORDER_REGISTRY_H */

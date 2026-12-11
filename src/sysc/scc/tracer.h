@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TRACER_H_
-#define _SCC_TRACER_H_
+#ifndef SCC_TRACER_H
+#define SCC_TRACER_H
 
 #include "tracer_base.h"
 #include <cci_configuration>
@@ -95,8 +95,10 @@ public:
      * @param type type of trace file for transactions
      * @param enable enable VCD (signal and POD) tracing
      */
+    // NOLINTBEGIN(performance-move-const-arg) -- Preserve the existing const-rvalue overloads.
     tracer(std::string const&& name, file_type tx_type, file_type sig_type, sc_core::sc_object* top = nullptr)
-    : tracer(std::move(name), tx_type, sig_type, top, tracer_base::get_name().c_str()) {}
+    : tracer(std::move(name), tx_type, sig_type, top, tracer_base::get_name().c_str()) {
+    } // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
     /**
      * @fn  tracer(const std::string&&, file_type, bool=true)
      * @brief the constructor
@@ -136,7 +138,8 @@ public:
      * @param enable enable VCD (signal and POD) tracing
      */
     tracer(std::string const&& name, file_type type, sc_core::sc_trace_file* tf, sc_core::sc_object* top = nullptr)
-    : tracer(std::move(name), type, tf, top, tracer_base::get_name().c_str()) {}
+    : tracer(std::move(name), type, tf, top, tracer_base::get_name().c_str()) {
+    } // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
     /**
      * @fn  tracer(const std::string&, file_type, bool=true)
      * @brief the constructor
@@ -151,7 +154,8 @@ public:
      * @fn  ~tracer()
      * @brief the destructor
      */
-    virtual ~tracer() override;
+    // NOLINTEND(performance-move-const-arg)
+    ~tracer() override;
 
 protected:
     tracer(std::string const&& name, file_type tx_type, file_type sig_type, sc_core::sc_object* top, sc_core::sc_module_name const& nm);
@@ -177,4 +181,4 @@ private:
 
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_TRACER_H_ */
+#endif    /* SCC_TRACER_H */

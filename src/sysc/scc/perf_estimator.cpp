@@ -37,9 +37,9 @@ using namespace sc_core;
 #if IEEE_1666_SYSTEMC < 202301L
 SC_HAS_PROCESS(perf_estimator);
 #endif
-perf_estimator::perf_estimator(const sc_module_name& nm, sc_time beat_delay_)
+perf_estimator::perf_estimator(const sc_module_name& nm, sc_time beat_delay)
 : sc_module(nm)
-, beat_delay(beat_delay_) {
+, beat_delay(beat_delay) {
     soc.set();
     if(beat_delay.value()) {
         SC_METHOD(beat);
@@ -47,17 +47,22 @@ perf_estimator::perf_estimator(const sc_module_name& nm, sc_time beat_delay_)
 }
 
 perf_estimator::~perf_estimator() {
-    time_stamp eod;
-    eod.set();
-    SCCINFO("perf_estimator") << "constr & elab time:  " << (eoe.proc_clock_stamp - soc.proc_clock_stamp) << "s";
-    SCCINFO("perf_estimator") << "simulation time:     " << (eos.proc_clock_stamp - sos.proc_clock_stamp) << "s";
-    if(cycle_period.value()) {
-        uint64_t cycles = sc_time_stamp().value() / cycle_period.value();
-        SCCINFO("perf_estimator") << "simulation speed:   "
-                                  << (sc_time_stamp().value() ? cycles / (eos.proc_clock_stamp - soc.proc_clock_stamp) : 0.0)
-                                  << " cycles/s";
+    try {
+        time_stamp eod;
+        eod.set();
+        SCCINFO("perf_estimator") << "constr & elab time:  " << (eoe.proc_clock_stamp - soc.proc_clock_stamp) << "s";
+        SCCINFO("perf_estimator") << "simulation time:     " << (eos.proc_clock_stamp - sos.proc_clock_stamp) << "s";
+        if(cycle_period.value()) {
+            uint64_t cycles = sc_time_stamp().value() / cycle_period.value();
+            SCCINFO("perf_estimator") << "simulation speed:   "
+                                      << (sc_time_stamp().value()
+                                              ? static_cast<double>(cycles) / (eos.proc_clock_stamp - soc.proc_clock_stamp)
+                                              : 0.0)
+                                      << " cycles/s";
+        }
+        SCCINFO("perf_estimator") << "max resident memory: " << max_memory << "kB";
+    } catch(...) { // NOLINT(bugprone-empty-catch) -- Best-effort statistics must not throw during destruction.
     }
-    SCCINFO("perf_estimator") << "max resident memory: " << max_memory << "kB";
 }
 
 void perf_estimator::end_of_elaboration() { eoe.set(); }
@@ -69,13 +74,13 @@ void perf_estimator::start_of_simulation() {
 
 void perf_estimator::end_of_simulation() {
     eos.set();
-    sc_time now = sc_time_stamp();
+    const auto& now = sc_time_stamp();
     unsigned long long elapsed_wall = (eos.wall_clock_stamp - sos.wall_clock_stamp).total_microseconds();
     auto elapsed_proc = (unsigned long long)((eos.proc_clock_stamp - sos.proc_clock_stamp) * 1000000);
     auto elapsed_sim = (unsigned long long)(now.to_seconds() * 1000000.);
     if(elapsed_sim > 0) {
-        double wall_perf = elapsed_wall / elapsed_sim;
-        double proc_perf = elapsed_proc / elapsed_sim;
+        double wall_perf = static_cast<double>(elapsed_wall) / static_cast<double>(elapsed_sim);
+        double proc_perf = static_cast<double>(elapsed_proc) / static_cast<double>(elapsed_sim);
         SCCINFO("perf_estimator") << "Wall clock (process clock) based simulation real time factor is " << wall_perf << "(" << proc_perf
                                   << ")";
     }
