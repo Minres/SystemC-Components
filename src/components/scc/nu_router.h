@@ -30,6 +30,7 @@
 #include <scc/utilities.h>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <sysc/kernel/sc_object.h>
 #include <sysc/kernel/sc_simcontext.h>
 #include <sysc/kernel/sc_spawn_options.h>
@@ -78,6 +79,12 @@ struct clocked_target_socket {
         > sckt;
     // clang-format on
     scc::sc_in_opt<sc_core::sc_time> clk;
+
+    clocked_target_socket() = default;
+    explicit clocked_target_socket(const char* name)
+    : clk(name) {}
+    explicit clocked_target_socket(const std::string& name)
+    : clocked_target_socket(name.c_str()) {}
 };
 struct clocked_initiator_socket {
     // clang-format off
@@ -98,6 +105,12 @@ struct clocked_initiator_socket {
         > sckt;
     // clang-format on
     scc::sc_in_opt<sc_core::sc_time> clk;
+
+    clocked_initiator_socket() = default;
+    explicit clocked_initiator_socket(const char* name)
+    : clk(name) {}
+    explicit clocked_initiator_socket(const std::string& name)
+    : clocked_initiator_socket(name.c_str()) {}
 };
 /**
  * @class ms_router
@@ -110,9 +123,9 @@ struct nu_router : sc_core::sc_module {
     //! the optional clock input
     scc::sc_in_opt<sc_core::sc_time> clk_i{"clk_i"};
     //! \brief the array of target sockets
-    std::vector<clocked_target_socket> targets;
+    sc_core::sc_vector<clocked_target_socket> targets;
     //! \brief  the array of initiator sockets
-    std::vector<clocked_initiator_socket> initiators;
+    sc_core::sc_vector<clocked_initiator_socket> initiators;
     //! \brief enables LWTR recording for target sockets; disabled by default.
     cci::cci_param<bool> en_tracing{"en_tracing", false};
     /**
@@ -147,7 +160,7 @@ struct nu_router : sc_core::sc_module {
     template <unsigned BUSWIDTH> tlm::tlm_target_socket<BUSWIDTH>& target_socket(size_t idx) {
         if(std::holds_alternative<std::monostate>(targets[idx].sckt)) {
             // we need to make a copy since the call tree invokes sc_gen_unique_name which kills the returned charachter buffer
-            auto sckt_name = std::string(sc_core::sc_gen_unique_name(fmt::format("{}_tsckt_{}", basename(), idx).c_str(), true));
+            auto sckt_name = std::string(sc_core::sc_gen_unique_name(fmt::format("tgt_{}", idx).c_str(), true));
             if(en_tracing)
                 initialize_target_socket<tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>(idx, sckt_name.c_str());
             else
@@ -182,10 +195,8 @@ struct nu_router : sc_core::sc_module {
     template <unsigned BUSWIDTH> tlm::tlm_initiator_socket<BUSWIDTH>& initiator_socket(size_t idx) {
         if(std::holds_alternative<std::monostate>(initiators[idx].sckt)) {
             auto guard = scc::get_hierarchy_scope(this);
-            std::ostringstream os;
-            os << "tsckt_" << idx;
             auto& sckt = initiators[idx].sckt.template emplace<tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<BUSWIDTH>>>(
-                sc_core::sc_gen_unique_name(os.str().c_str(), false));
+                sc_core::sc_gen_unique_name(fmt::format("intor_{}", idx).c_str(), true));
             sckt.register_invalidate_direct_mem_ptr([this, idx](::sc_dt::uint64 start_range, ::sc_dt::uint64 end_range) -> void {
                 this->invalidate_direct_mem_ptr(idx, start_range, end_range);
             });

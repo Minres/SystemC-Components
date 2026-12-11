@@ -5,8 +5,8 @@
 namespace scc {
 nu_router::nu_router(const sc_core::sc_module_name& nm, size_t slave_cnt, size_t master_cnt, bool check_overlap_on_add_target)
 : sc_module(nm)
-, targets(master_cnt)
-, initiators(slave_cnt)
+, targets("clk_tgt", master_cnt)
+, initiators("clk_intor", slave_cnt)
 , addr_decoder(std::numeric_limits<unsigned>::max())
 , ibases(master_cnt)
 , tranges(slave_cnt)
