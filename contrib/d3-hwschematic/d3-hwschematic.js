@@ -351,7 +351,7 @@
     			.append("g")
     			.attr("style", (d) => d.hwMeta.cssStyle)
     			.attr("class", (d) => {
-    				if (d.hwMeta.cssStyle) {
+    				if (d.hwMeta.cssClass) {
     					return "port " + d.hwMeta.cssClass;
     				} else {
     					return "port";
@@ -2508,7 +2508,7 @@
     		if (!this._transformGroup) {
     			return;
     		}
-    		if (node === null) {
+    		if (!node) {
     			node = this.graph;
     		}
     		zoomToFit(node, this.width, this.height, this._transformGroup);
