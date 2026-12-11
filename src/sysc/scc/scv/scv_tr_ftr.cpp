@@ -37,15 +37,15 @@ using namespace ftr;
 namespace {
 template <bool COMPRESSED> struct tx_db {
     static ftr_writer<COMPRESSED>* db;
-    static void dbCb(const scv_tr_db& _scv_tr_db, scv_tr_db::callback_reason reason, void* data) {
+    static void dbCb(const scv_tr_db& scv_tr_db, scv_tr_db::callback_reason reason, void* data) {
         // This is called from the scv_tr_db ctor.
-        static string fName("DEFAULT_scv_tr_cbor");
+        static string f_name("DEFAULT_scv_tr_cbor");
         switch(reason) {
         case scv_tr_db::CREATE:
-            if((_scv_tr_db.get_name() != nullptr) && (strlen(_scv_tr_db.get_name()) != 0))
-                fName = _scv_tr_db.get_name();
+            if((scv_tr_db.get_name() != nullptr) && (strlen(scv_tr_db.get_name()) != 0))
+                f_name = scv_tr_db.get_name();
             try {
-                db = new ftr_writer<COMPRESSED>(fName + ".ftr");
+                db = new ftr_writer<COMPRESSED>(f_name + ".ftr");
             } catch(...) {
                 _scv_message::message(_scv_message::TRANSACTION_RECORDING_INTERNAL, "Can't open recording file");
             }
@@ -121,7 +121,7 @@ template <bool COMPRESSED> struct tx_db {
         return (name == "") ? "<unnamed>" : name;
     }
     // ----------------------------------------------------------------------------
-    static void recordAttributes(uint64_t id, event_type eventType, char const* prefix, const scv_extensions_if* my_exts_p) {
+    static void recordAttributes(uint64_t id, event_type event_type, char const* prefix, const scv_extensions_if* my_exts_p) {
         if(!db || my_exts_p == nullptr)
             return;
         auto name = get_name(prefix, my_exts_p);
@@ -131,52 +131,52 @@ template <bool COMPRESSED> struct tx_db {
             if(num_fields > 0) {
                 for(int field_counter = 0; field_counter < num_fields; field_counter++) {
                     const scv_extensions_if* field_data_p = my_exts_p->get_field(field_counter);
-                    recordAttributes(id, eventType, prefix, field_data_p);
+                    recordAttributes(id, event_type, prefix, field_data_p);
                 }
             }
         } break;
         case scv_extensions_if::ENUMERATION:
-            recordAttribute(id, eventType, name, ftr::data_type::ENUMERATION, my_exts_p->get_enum_string((int)(my_exts_p->get_integer())));
+            recordAttribute(id, event_type, name, ftr::data_type::ENUMERATION, my_exts_p->get_enum_string((int)(my_exts_p->get_integer())));
             break;
         case scv_extensions_if::BOOLEAN:
-            recordAttribute(id, eventType, name, ftr::data_type::BOOLEAN, my_exts_p->get_bool());
+            recordAttribute(id, event_type, name, ftr::data_type::BOOLEAN, my_exts_p->get_bool());
             break;
         case scv_extensions_if::INTEGER:
         case scv_extensions_if::FIXED_POINT_INTEGER:
-            recordAttribute(id, eventType, name, ftr::data_type::INTEGER, my_exts_p->get_integer());
+            recordAttribute(id, event_type, name, ftr::data_type::INTEGER, my_exts_p->get_integer());
             break;
         case scv_extensions_if::UNSIGNED:
-            recordAttribute(id, eventType, name, ftr::data_type::UNSIGNED, my_exts_p->get_integer());
+            recordAttribute(id, event_type, name, ftr::data_type::UNSIGNED, my_exts_p->get_integer());
             break;
         case scv_extensions_if::POINTER:
-            recordAttribute(id, eventType, name, ftr::data_type::POINTER, (long long)my_exts_p->get_pointer());
+            recordAttribute(id, event_type, name, ftr::data_type::POINTER, (long long)my_exts_p->get_pointer());
             break;
         case scv_extensions_if::STRING:
-            recordAttribute(id, eventType, name, ftr::data_type::STRING, my_exts_p->get_string());
+            recordAttribute(id, event_type, name, ftr::data_type::STRING, my_exts_p->get_string());
             break;
         case scv_extensions_if::FLOATING_POINT_NUMBER:
-            recordAttribute(id, eventType, name, ftr::data_type::FLOATING_POINT_NUMBER, my_exts_p->get_double());
+            recordAttribute(id, event_type, name, ftr::data_type::FLOATING_POINT_NUMBER, my_exts_p->get_double());
             break;
         case scv_extensions_if::BIT_VECTOR: {
             sc_bv_base tmp_bv(my_exts_p->get_bitwidth());
             my_exts_p->get_value(tmp_bv);
-            recordAttribute(id, eventType, name, ftr::data_type::BIT_VECTOR, tmp_bv.to_string());
+            recordAttribute(id, event_type, name, ftr::data_type::BIT_VECTOR, tmp_bv.to_string());
         } break;
         case scv_extensions_if::LOGIC_VECTOR: {
             sc_lv_base tmp_lv(my_exts_p->get_bitwidth());
             my_exts_p->get_value(tmp_lv);
-            recordAttribute(id, eventType, name, ftr::data_type::LOGIC_VECTOR, tmp_lv.to_string());
+            recordAttribute(id, event_type, name, ftr::data_type::LOGIC_VECTOR, tmp_lv.to_string());
         } break;
         case scv_extensions_if::ARRAY:
             for(int array_elt_index = 0; array_elt_index < my_exts_p->get_array_size(); array_elt_index++) {
                 const scv_extensions_if* field_data_p = my_exts_p->get_array_elt(array_elt_index);
-                recordAttributes(id, eventType, prefix, field_data_p);
+                recordAttributes(id, event_type, prefix, field_data_p);
             }
             break;
         default: {
-            std::array<char, 100> tmpString;
-            sprintf(tmpString.data(), "Unsupported attribute type = %d", my_exts_p->get_type());
-            _scv_message::message(_scv_message::TRANSACTION_RECORDING_INTERNAL, tmpString.data());
+            std::array<char, 100> tmp_string;
+            sprintf(tmp_string.data(), "Unsupported attribute type = %d", my_exts_p->get_type());
+            _scv_message::message(_scv_message::TRANSACTION_RECORDING_INTERNAL, tmp_string.data());
         }
         }
     }

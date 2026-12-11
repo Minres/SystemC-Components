@@ -14,13 +14,16 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_NW_TLM_NETWROK_GP_H_
-#define _TLM_NW_TLM_NETWROK_GP_H_
+#ifndef TLM_NW_TLM_NETWROK_GP_H
+#define TLM_NW_TLM_NETWROK_GP_H
 
 #include "tlm_array.h"
 #include <cstdint>
 #include <deque>
+#include <limits>
+#include <stdexcept>
 #include <tlm>
+#include <util/attributes.h>
 #include <vector>
 
 /**
@@ -36,7 +39,7 @@ struct tlm_network_payload_base;
 class tlm_base_mm_interface {
 public:
     virtual void free(tlm_network_payload_base*) = 0;
-    virtual ~tlm_base_mm_interface() {}
+    virtual ~tlm_base_mm_interface() = default;
 };
 /**
  * \brief A base class for TLM network payloads.
@@ -63,14 +66,14 @@ struct tlm_network_payload_base {
     explicit tlm_network_payload_base(tlm_base_mm_interface* mm)
     : m_extensions(max_num_extensions())
     , m_mm(mm)
-    , m_ref_count(0){};
+    , m_ref_count(0) {};
     /**
      * virtual destructor.
      */
     virtual ~tlm_network_payload_base() {
-        for(unsigned int i = 0; i < m_extensions.size(); i++)
-            if(m_extensions[i])
-                m_extensions[i]->free();
+        for(auto& m_extension : m_extensions)
+            if(m_extension)
+                m_extension->free();
     }
     /**
      * \brief Constructor with memory management interface.
@@ -86,7 +89,7 @@ struct tlm_network_payload_base {
      * Increments the reference count of the payload, indicating that it is being used.
      */
     void acquire() {
-        sc_assert(m_mm != 0);
+        sc_assert(m_mm != nullptr);
         m_ref_count++;
     }
     /**
@@ -96,7 +99,7 @@ struct tlm_network_payload_base {
      * If the reference count reaches 0, the payload is freed using the memory management interface.
      */
     void release() {
-        sc_assert(m_mm != 0 && m_ref_count > 0);
+        sc_assert(m_mm != nullptr && m_ref_count > 0);
         if(--m_ref_count == 0)
             m_mm->free(this);
     }
@@ -107,10 +110,10 @@ struct tlm_network_payload_base {
      *
      * @return The reference count.
      */
-    int get_ref_count() const { return m_ref_count; }
+    SCC_NODISCARD unsigned get_ref_count() const { return m_ref_count; }
 
     void set_mm(tlm_base_mm_interface* mm) { m_mm = mm; }
-    bool has_mm() const { return m_mm != 0; }
+    SCC_NODISCARD bool has_mm() const { return m_mm != nullptr; }
 
     void copy_extensions_from(const tlm_network_payload_base& other);
 
@@ -134,9 +137,9 @@ struct tlm_network_payload_base {
 
     // Check for an extension, ext will point to 0 if not present
     template <typename T> void get_extension(T*& ext) const { ext = get_extension<T>(); }
-    template <typename T> T* get_extension() const { return static_cast<T*>(get_extension(T::ID)); }
+    template <typename T> SCC_NODISCARD T* get_extension() const { return static_cast<T*>(get_extension(T::ID)); }
     // Non-templatized version with manual index:
-    tlm_extension_base* get_extension(unsigned int index) const;
+    SCC_NODISCARD tlm_extension_base* get_extension(unsigned int index) const;
 
     // this call just removes the extension from the txn but does not
     // call free() or tells the MM to do so
@@ -213,7 +216,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
     /**
      * virtual destructor.
      */
-    virtual ~tlm_network_payload() = default;
+    ~tlm_network_payload() override = default;
     /**
      * \brief Non-virtual deep-copying of the object.
      *
@@ -229,7 +232,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return The command.
      */
-    CMDENUM get_command() const { return m_command; }
+    SCC_NODISCARD CMDENUM get_command() const { return m_command; }
     /**
      * \brief Sets the command in the payload.
      *
@@ -245,7 +248,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return A reference to the data.
      */
-    std::vector<uint8_t> const& get_data() const { return m_data; }
+    SCC_NODISCARD std::vector<uint8_t> const& get_data() const { return m_data; }
     /**
      * \brief Gets the data from the payload.
      *
@@ -277,7 +280,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return True if the response status is OK, false otherwise.
      */
-    bool is_response_ok() const { return (m_response_status > 0); }
+    SCC_NODISCARD bool is_response_ok() const { return (m_response_status > 0); }
     /**
      * \brief Checks if the response status is an error.
      *
@@ -285,7 +288,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return True if the response status is an error, false otherwise.
      */
-    bool is_response_error() const { return (m_response_status <= 0); }
+    SCC_NODISCARD bool is_response_error() const { return (m_response_status <= 0); }
     /**
      * \brief Gets the response status from the payload.
      *
@@ -293,7 +296,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return The response status.
      */
-    tlm_response_status get_response_status() const { return m_response_status; }
+    SCC_NODISCARD tlm_response_status get_response_status() const { return m_response_status; }
     /**
      * \brief Sets the response status in the payload.
      *
@@ -309,7 +312,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
      *
      * @return The response status as a string.
      */
-    std::string get_response_string() const;
+    SCC_NODISCARD std::string get_response_string() const;
 
     struct gp_mm : public tlm_base_mm_interface {
         tlm_network_payload<CMDENUM>* create() {
@@ -325,7 +328,7 @@ template <typename CMDENUM> struct tlm_network_payload : public tlm_network_payl
             t->free_all_extensions();
             pool.push_back(t);
         }
-        ~gp_mm() {
+        ~gp_mm() override {
             for(auto n : pool)
                 delete n;
         }
@@ -371,10 +374,10 @@ inline tlm_network_payload<CMDENUM>::tlm_network_payload(tlm_base_mm_interface* 
 
 inline void tlm_network_payload_base::free_all_extensions() {
     m_extensions.free_entire_cache();
-    for(unsigned int i = 0; i < m_extensions.size(); i++) {
-        if(m_extensions[i]) {
-            m_extensions[i]->free();
-            m_extensions[i] = 0;
+    for(auto& m_extension : m_extensions) {
+        if(m_extension) {
+            m_extension->free();
+            m_extension = nullptr;
         }
     }
 }
@@ -419,7 +422,7 @@ inline tlm_extension_base* tlm_network_payload_base::set_auto_extension(unsigned
     m_extensions[index] = ext;
     if(!tmp)
         m_extensions.insert_in_cache(&m_extensions[index]);
-    sc_assert(m_mm != 0);
+    sc_assert(m_mm != nullptr);
     return tmp;
 }
 
@@ -430,7 +433,7 @@ inline tlm_extension_base* tlm_network_payload_base::get_extension(unsigned int 
 
 inline void tlm_network_payload_base::clear_extension(unsigned int index) {
     sc_assert(index < m_extensions.size());
-    m_extensions[index] = static_cast<tlm_extension_base*>(0);
+    m_extensions[index] = static_cast<tlm_extension_base*>(nullptr);
 }
 
 inline void tlm_network_payload_base::release_extension(unsigned int index) {
@@ -439,7 +442,7 @@ inline void tlm_network_payload_base::release_extension(unsigned int index) {
         m_extensions.insert_in_cache(&m_extensions[index]);
     } else {
         m_extensions[index]->free();
-        m_extensions[index] = static_cast<tlm_extension_base*>(0);
+        m_extensions[index] = static_cast<tlm_extension_base*>(nullptr);
     }
 }
 
@@ -480,4 +483,4 @@ inline void tlm_network_payload_base::copy_extensions_from(const tlm_network_pay
 inline void tlm_network_payload_base::resize_extensions() { m_extensions.expand(max_num_extensions()); }
 } // namespace nw
 } // namespace tlm
-#endif /* _TLM_NW_TLM_NETWROK_GP_H_ */
+#endif /* TLM_NW_TLM_NETWROK_GP_H */

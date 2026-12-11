@@ -14,11 +14,12 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_TLM_MM_H_
-#define _TLM_TLM_MM_H_
+#ifndef TLM_TLM_MM_H
+#define TLM_TLM_MM_H
 
 #include <tlm>
 #include <type_traits>
+#include <util/attributes.h>
 #include <util/pool_allocator.h>
 
 // #if defined(MSVC)
@@ -39,14 +40,14 @@ namespace scc {
  * \note This extension is used internally by the tlm_gp_shared class, which is
  */
 struct tlm_gp_mm : public tlm_extension<tlm_gp_mm> {
-    virtual ~tlm_gp_mm() {}
+    ~tlm_gp_mm() override = default;
 
     void copy_from(ATTR_UNUSED tlm_extension_base const& from) override {
         // No need to copy, because this extension is used for memory handling for tlm generic payload data.
         // The copy operation of the data is therefore handled by the tlm functions deep_copy_from and update_original_from.
     }
 
-    tlm_gp_mm* clone() const override { return tlm_gp_mm::create(data_size); }
+    SCC_NODISCARD tlm_gp_mm* clone() const override { return tlm_gp_mm::create(data_size); }
 
     size_t const data_size;
     uint8_t* const data_ptr;
@@ -80,7 +81,7 @@ template <size_t SZ, bool BE = false> struct tlm_gp_mm_t : public tlm_gp_mm {
     /*!
      * virtual destructor
      */
-    virtual ~tlm_gp_mm_t() {}
+    ~tlm_gp_mm_t() override = default;
     /*!
      * frees the extension by returning it to the memory manager
      */
@@ -97,7 +98,7 @@ struct tlm_gp_mm_v : public tlm_gp_mm {
 
     friend tlm_gp_mm;
 
-    virtual ~tlm_gp_mm_v() { delete data_ptr; }
+    ~tlm_gp_mm_v() override { delete data_ptr; }
 
 protected:
     tlm_gp_mm_v(size_t sz)
@@ -170,19 +171,19 @@ template <typename EXT> struct tlm_ext_mm : public EXT {
 
     friend tlm_gp_mm;
 
-    ~tlm_ext_mm() {}
+    ~tlm_ext_mm() = default;
 
     void free() override { util::pool_allocator<sizeof(tlm_ext_mm<EXT>)>::get().free(this); }
 
     EXT* clone() const override { return create(*this); }
 
-    template <typename... Args> static EXT* create(Args... args) {
+    template <typename... ARGS> static EXT* create(ARGS... args) {
         return new(util::pool_allocator<sizeof(tlm_ext_mm<EXT>)>::get().allocate()) tlm_ext_mm<EXT>(args...);
     }
 
 protected:
-    template <typename... Args>
-    tlm_ext_mm(Args... args)
+    template <typename... ARGS>
+    tlm_ext_mm(ARGS... args)
     : EXT(args...) {}
 };
 template <typename TYPES> struct tlm_mm_traits { using mm_if_type = tlm::tlm_mm_interface; };
@@ -210,7 +211,7 @@ public:
 
     tlm_mm_t& operator=(tlm_mm_t&& other) = delete;
 
-    ~tlm_mm_t() = default;
+    ~tlm_mm_t() override = default;
     /**
      * @brief get a plain tlm_payload_type without extensions
      * @return the tlm_payload_type
@@ -232,7 +233,7 @@ public:
      * @brief return the extension into the memory pool (removing the extensions)
      * @param trans the returning transaction
      */
-    void free(payload_base* trans) {
+    void free(payload_base* trans) override {
         trans->free_all_extensions();
         trans->~payload_base();
         allocator.free(trans);
@@ -263,7 +264,7 @@ public:
 
     tlm_mm_t& operator=(tlm_mm_t&& other) = delete;
 
-    ~tlm_mm_t() = default;
+    ~tlm_mm_t() override = default;
     /**
      * @brief get a plain tlm_payload_type without extensions
      * @return the tlm_payload_type
@@ -300,7 +301,7 @@ public:
      * @brief return the extension into the memory pool (removing the extensions)
      * @param trans the returning transaction
      */
-    void free(tlm::tlm_generic_payload* trans) {
+    void free(tlm::tlm_generic_payload* trans) override {
         if(CLEANUP_DATA && !trans->get_extension<tlm_gp_mm>()) {
             if(trans->get_data_ptr())
                 delete[] trans->get_data_ptr();
@@ -343,4 +344,4 @@ template <typename TYPES, bool CLEANUP_DATA> inline tlm_mm<TYPES, CLEANUP_DATA>&
 } // namespace scc
 } // namespace tlm
 
-#endif /* _TLM_TLM_MM_H_ */
+#endif /* TLM_TLM_MM_H */

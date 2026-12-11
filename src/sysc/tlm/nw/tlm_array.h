@@ -17,9 +17,10 @@
 
  *****************************************************************************/
 
-#ifndef TLM_NW_TLM_ARRAY_H_INCLUDED_
-#define TLM_NW_TLM_ARRAY_H_INCLUDED_
+#ifndef TLM_NW_TLM_ARRAY_H_INCLUDED
+#define TLM_NW_TLM_ARRAY_H_INCLUDED
 
+#include <util/attributes.h>
 #include <vector>
 
 #if defined(_MSC_VER) && !defined(SC_WIN_DLL_WARN)
@@ -42,8 +43,8 @@ namespace nw {
 
 // the tlm_array shall always be used with T=tlm_extension_base*
 template <typename T> class tlm_array : private std::vector<T> {
-    typedef std::vector<T> base_type;
-    typedef typename base_type::size_type size_type;
+    using base_type = std::vector<T>;
+    using size_type = typename base_type::size_type;
 
 public:
     // constructor:
@@ -65,6 +66,10 @@ public:
     // array size:
     using base_type::size;
 
+    // Iteration exposes the same extension slots as operator[].
+    using base_type::begin;
+    using base_type::end;
+
     // expand the array if needed:
     void expand(size_type new_size) {
         if(new_size > size()) {
@@ -74,7 +79,7 @@ public:
     }
 
     static const char* const kind_string;
-    const char* kind() const { return kind_string; }
+    SCC_NODISCARD const char* kind() const { return kind_string; }
 
     // this function shall get a pointer to a array slot
     //  it stores this slot in a cache of active slots
@@ -88,7 +93,7 @@ public:
         while(m_entries.size()) {
             if((*this)[m_entries.back()])          // we make sure no one cleared the slot manually
                 (*this)[m_entries.back()]->free(); //...and then we call free on the content of the slot
-            (*this)[m_entries.back()] = 0;         // afterwards we set the slot to NULL
+            (*this)[m_entries.back()] = nullptr;   // afterwards we set the slot to NULL
             m_entries.pop_back();
         }
     }

@@ -23,18 +23,23 @@ using namespace scc;
 
 #define EN_TRACING_STR "enableTracing"
 
+// NOLINTBEGIN(performance-move-const-arg) -- Preserve the existing const-rvalue overloads.
 configurable_tracer::configurable_tracer(std::string const&& name, bool enable_tx, bool enable_vcd, sc_core::sc_object* top)
-: tracer(std::move(name), enable_tx ? ENABLE : NONE, enable_vcd ? ENABLE : NONE, top) {}
+: tracer(std::move(name), enable_tx ? ENABLE : NONE, enable_vcd ? ENABLE : NONE, top) {
+} // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 
 configurable_tracer::configurable_tracer(std::string const&& name, file_type type, bool enable_vcd, sc_core::sc_object* top)
-: tracer(std::move(name), type, enable_vcd ? ENABLE : NONE, top) {}
+: tracer(std::move(name), type, enable_vcd ? ENABLE : NONE, top) {
+} // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 
 configurable_tracer::configurable_tracer(std::string const&& name, file_type tx_type, file_type sig_type, sc_core::sc_object* top)
-: tracer(std::move(name), tx_type, sig_type, top) {}
+: tracer(std::move(name), tx_type, sig_type, top) {
+} // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 
 configurable_tracer::configurable_tracer(std::string const&& name, file_type type, sc_core::sc_trace_file* tf, sc_core::sc_object* top)
-: tracer(std::move(name), type, tf, top) {}
+: tracer(std::move(name), type, tf, top) {} // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 
+// NOLINTEND(performance-move-const-arg)
 scc::configurable_tracer::~configurable_tracer() {
     for(auto ptr : params)
         delete ptr;

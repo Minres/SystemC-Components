@@ -34,13 +34,13 @@ class sc_time;
 //! @brief SCC SystemC utilities
 namespace scc {
 namespace trace {
-class vcd_trace;
+struct vcd_trace;
 }
 struct vcd_push_trace_file : public sc_core::sc_trace_file, public observer {
 
     vcd_push_trace_file(const char* name, std::function<bool()>& enable);
 
-    virtual ~vcd_push_trace_file();
+    ~vcd_push_trace_file() override;
 
 protected:
 #define DECL_TRACE_METHOD_A(tp) void trace(const tp& object, const std::string& name) override;
@@ -147,7 +147,7 @@ private:
         : compare_and_update{compare_and_update}
         , trc{trc}
         , that{owner} {}
-        virtual ~trace_entry() {}
+        ~trace_entry() override = default;
     };
     std::deque<trace_entry> all_traces;
     std::vector<trace_entry*> pull_traces;

@@ -1,0 +1,7 @@
+if(TARGET Catch2::Catch2WithMain)
+    add_executable(delegate_test test.cpp)
+    target_include_directories(delegate_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../src/common)
+    target_link_libraries(delegate_test PRIVATE Catch2::Catch2WithMain)
+    set_target_properties(delegate_test PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    catch_discover_tests(delegate_test)
+endif()

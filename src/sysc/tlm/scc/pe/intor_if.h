@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef SCC_INCL_TLM_PE_INTOR_IF_H_
-#define SCC_INCL_TLM_PE_INTOR_IF_H_
+#ifndef SCC_INCL_TLM_PE_INTOR_IF_H
+#define SCC_INCL_TLM_PE_INTOR_IF_H
 
 #include <tlm>
 
@@ -66,4 +66,4 @@ struct intor_bw_nb : public intor_bw<type::NB> {};
 } // namespace scc
 } // namespace tlm
 
-#endif /* SCC_INCL_TLM_PE_INTOR_IF_H_ */
+#endif /* SCC_INCL_TLM_PE_INTOR_IF_H */

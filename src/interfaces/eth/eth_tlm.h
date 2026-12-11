@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _ETH_ETH_TLM_H_
-#define _ETH_ETH_TLM_H_
+#ifndef ETH_ETH_TLM_H
+#define ETH_ETH_TLM_H
 
 #include <atomic>
 #include <cci_configuration>
@@ -30,6 +30,7 @@
 #include <tlm/nw/tlm_network_sockets.h>
 #include <tlm/scc/tlm_gp_shared.h>
 #include <tlm/scc/tlm_mm.h>
+#include <util/attributes.h>
 
 //! @brief ETH TLM utilities
 namespace eth {
@@ -80,7 +81,7 @@ struct eth_packet_payload : public tlm::nw::tlm_network_payload<ETH> {
         m_data.resize(1536);
     }
 
-    const sc_core::sc_time& get_sender_clk_period() const { return sender_clk_period; }
+    SCC_NODISCARD const sc_core::sc_time& get_sender_clk_period() const { return sender_clk_period; }
 
     void set_sender_clk_period(sc_core::sc_time period) { this->sender_clk_period = period; }
 
@@ -139,7 +140,7 @@ struct eth_channel : public sc_core::sc_module,
     }
 
     void b_transport(transaction_type& trans, sc_core::sc_time& t) override {
-        t += trans.get_data().size() * 8 * trans.get_sender_clk_period() + channel_delay.get_value();
+        t += scc::cycles_to_time(trans.get_sender_clk_period(), trans.get_data().size() * 8) + channel_delay.get_value();
         tx->b_transport(trans, t);
     }
     // TODO: fix non-blocking channel timing
@@ -167,4 +168,4 @@ struct eth_channel : public sc_core::sc_module,
     unsigned int transport_dbg(transaction_type& trans) override { return tx->transport_dbg(trans); }
 };
 } // namespace eth
-#endif // _ETH_ETH_TLM_H_
+#endif // ETH_ETH_TLM_H

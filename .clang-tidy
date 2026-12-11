@@ -1,0 +1,108 @@
+# OLBIA - clang-tidy configuration
+# Requires clang-tidy 16 or later and a compile_commands.json
+# (CMake: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON).
+# Include SystemC, TLM and CCI headers with -isystem so they are not analysed.
+---
+Checks: >
+  -*,
+  readability-identifier-naming,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-use-using,
+  modernize-use-equals-default,
+  modernize-use-equals-delete,
+  performance-unnecessary-value-param,
+  performance-unnecessary-copy-initialization,
+  performance-move-const-arg,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-virtual-class-destructor,
+  cppcoreguidelines-explicit-virtual-functions,
+  modernize-avoid-bind,
+  modernize-loop-convert,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-pass-by-value,
+  modernize-raw-string-literal,
+  modernize-replace-auto-ptr,
+  modernize-replace-disallow-copy-and-assign-macro,
+  modernize-replace-random-shuffle,
+  modernize-use-auto,
+  modernize-use-bool-literals,
+  modernize-use-default-member-init,
+  modernize-use-emplace,
+  modernize-use-nodiscard,
+  modernize-use-noexcept,
+  modernize-use-transparent-functors,
+  clang-diagnostic-*,
+  clang-analyzer-*
+
+WarningsAsErrors: '*'
+
+# Anchor absolute header paths to the checkout root; also accept root-relative paths.
+HeaderFilterRegex: '(^|/SystemC-Components/)(src|tests|examples|third_party/lwtr4sc|third_party/scp4scc)/'
+
+CheckOptions:
+  # Options listed in the check selection above, using clang-tidy defaults.
+  modernize-avoid-bind.PermissiveParameterList: false
+  modernize-replace-auto-ptr.IncludeStyle: llvm
+  modernize-replace-disallow-copy-and-assign-macro.MacroName: DISALLOW_COPY_AND_ASSIGN
+  modernize-replace-random-shuffle.IncludeStyle: llvm
+  modernize-use-bool-literals.IgnoreMacros: true
+  modernize-use-equals-default.IgnoreMacros: true
+  modernize-use-equals-delete.IgnoreMacros: true
+  modernize-use-nodiscard.ReplacementString: 'SCC_NODISCARD'
+  modernize-use-nullptr.NullMacros: 'NULL'
+  modernize-use-transparent-functors.SafeMode: false
+  modernize-use-using.IgnoreMacros: true
+  cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors: false
+
+  # Types: lower_case
+  readability-identifier-naming.ClassCase:              lower_case
+  readability-identifier-naming.StructCase:             lower_case
+  readability-identifier-naming.UnionCase:              lower_case
+  readability-identifier-naming.EnumCase:               lower_case
+  readability-identifier-naming.EnumConstantCase:       UPPER_CASE
+  readability-identifier-naming.TypeAliasCase:          lower_case
+  readability-identifier-naming.TypedefCase:            lower_case
+  readability-identifier-naming.TemplateParameterCase:  UPPER_CASE
+  # SystemC macros (SC_CTOR...) declare SC_CURRENT_USER_MODULE in user code
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^SC_.*'
+  readability-identifier-naming.TypedefIgnoredRegexp:   '^SC_.*'
+
+  # Functions and variables: snake_case
+  readability-identifier-naming.FunctionCase:           lower_case
+  readability-identifier-naming.MethodCase:             lower_case
+  readability-identifier-naming.VariableCase:           lower_case
+  readability-identifier-naming.ParameterCase:          lower_case
+  readability-identifier-naming.ConstexprVariableCase:  UPPER_CASE
+
+  # Members: m_ prefix for private/protected; public members (ports,
+  # sockets, plain data structs) have no prefix
+  readability-identifier-naming.PrivateMemberCase:      lower_case
+  #readability-identifier-naming.PrivateMemberPrefix:    m_
+  readability-identifier-naming.ProtectedMemberCase:    lower_case
+  #readability-identifier-naming.ProtectedMemberPrefix:  m_
+  readability-identifier-naming.PublicMemberCase:       lower_case
+
+  # Namespaces and macros
+  readability-identifier-naming.NamespaceCase:          lower_case
+  readability-identifier-naming.MacroDefinitionCase:    UPPER_CASE
+
+  # Preserve established public spellings while checking new/internal identifiers.
+  readability-identifier-naming.ClassIgnoredRegexp: '^(Base|IoRedirector|LZ4Writer|Log|MT19937|Output2FILE|PlainWriter)$'
+  readability-identifier-naming.StructIgnoredRegexp: '^(AttrDesc|ConfigHolder|DEFAULT|Database|ExtLogConfig|ForLoop|Formatter|LogConfig|LoggerCallbacks|Module|Port|ScLogger|X|_discrete_restriction|_max_excl_restriction|_max_restriction|_min_excl_restriction|_min_max_excl_restriction|_min_max_restriction|_min_restriction|vlan_tag_8021Q)$'
+  readability-identifier-naming.EnumConstantIgnoredRegexp: '^(AccessAck|AccessAckData|AcquireBlock|AcquirePerm|ArithmeticData|Get|Grant|GrantAck|GrantData|HintAck|Intent|Log_0|Log_1|Log_H|Log_L|Log_U|Log_X|Log_Z|LogicalData|ProbeAck|ProbeAckData|ProbeBlock|ProbePerm|PutFullData|PutPartialData|Release|ReleaseAck|ReleaseData|address|broadcast|bufSize|disabled|gather|id|incomplete|local|malformed|msg|msgd|root|success|unroutable|unsupported)$'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(_bit_comb|attributeCb|dbCb|generatorCb|getId|hasOddParity|recordAttribute|recordAttributes|relationCb|setId|streamCb|transactionCb|vcdEmitValueChange|vcdEmitValueChange32|vcdEmitValueChange64|vcdEmitValueChangeReal|writeValue)$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(_get_output_cb|attributeCb|coloredOutput|dbCb|dontCreateBroker|generatorCb|getIdOf|installHandler|instanceBasedLogLevels|isRecordingBlockingTxEnabled|isRecordingNonBlockingTxEnabled|logAsync|logFileName|logFilterRegex|logLevel|msgTypeFieldWidth|printDelta|printSeverity|printSimTime|printSysTime|recordAttribute|recordAttributes|recordBeginTx|recordEndTx|relationCb|reportOnlyFirstError|sendToParent|setTxSetupCb|streamCb|transactionCb|writeAttribute|writeGenerator|writeRelation|writeScopes|writeStream|writeTransaction|writeTxTimepoint)$'
+  readability-identifier-naming.PublicMemberIgnoredRegexp: '^(enableBlTracing|enableDmiTracing|enableNbTracing|enableTimedTracing|etherType_or_len|recordBegin|recordEnd|txHandle)$'
+  readability-identifier-naming.ProtectedMemberIgnoredRegexp: '^(recordBegin|recordEnd)$'
+  readability-identifier-naming.EnumIgnoredRegexp: '^(EventType|CXS_CMD|CXS_PKT|ETH)$'
+  readability-identifier-naming.VariableIgnoredRegexp: '^(ACK|BEGIN_PARTIAL_REQ|BEGIN_PARTIAL_RESP|CONFIRM|END_PARTIAL_REQ|END_PARTIAL_RESP|INDICATION|REQUEST|RESPONSE|SC_LOGIC7_[01XZ])$'
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^(kCacheLineSize|little|name)$'
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(likely|unlikely|declare_method_process_cl|declare_thread_process_cl|scv_tr_TEXT_LLU|scv_tr_TEXT_LLX)$'
+
+  # SystemC passes these small handle/value types by value in its public API.
+  performance-unnecessary-value-param.AllowedTypes: '(^|::)sc_module_name$;(^|::)sc_time$'
+...

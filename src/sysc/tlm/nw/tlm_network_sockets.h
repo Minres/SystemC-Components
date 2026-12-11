@@ -14,12 +14,13 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TLM_NW_TLM_NETWORK_SOCKETS_H_
-#define _TLM_NW_TLM_NETWORK_SOCKETS_H_
+#ifndef TLM_NW_TLM_NETWORK_SOCKETS_H
+#define TLM_NW_TLM_NETWORK_SOCKETS_H
 
 #include "tlm_network_gp.h"
 #include <sysc/kernel/sc_object.h>
 #include <tlm/scc/tlm_mm.h>
+#include <util/attributes.h>
 #ifdef CWR_SYSTEMC
 #include <tlm_h/tlm_sockets/tlm_initiator_socket.h>
 #include <tlm_h/tlm_sockets/tlm_target_socket.h>
@@ -61,12 +62,12 @@ template <typename TYPES = tlm_network_baseprotocol_types>
 struct tlm_network_fw_transport_if : public virtual tlm::tlm_blocking_transport_if<typename TYPES::tlm_payload_type>,
                                      public virtual tlm::tlm_fw_nonblocking_transport_if<typename TYPES::tlm_payload_type>,
                                      public virtual tlm::tlm_transport_dbg_if<typename TYPES::tlm_payload_type> {
-    typedef TYPES protocol_types;
+    using protocol_types = TYPES;
 };
 
 template <typename TYPES = tlm_network_baseprotocol_types>
 struct tlm_network_bw_transport_if : public virtual tlm::tlm_bw_nonblocking_transport_if<typename TYPES::tlm_payload_type> {
-    typedef TYPES protocol_types;
+    using protocol_types = TYPES;
 };
 
 #if SC_VERSION_MAJOR < 3
@@ -117,15 +118,15 @@ struct tlm_network_initiator_socket
     /**
      * virtual destructor of the tlm_network_initiator_socket.
      */
-    virtual ~tlm_network_initiator_socket() = default;
+    ~tlm_network_initiator_socket() override = default;
     /**
      * Provides the kind() method to retrieve the socket's kind as string.
      */
-    virtual const char* kind() const { return "tlm_network_initiator_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlm_network_initiator_socket"; }
     /**
      * Returns the type index of the protocol types associated with this socket.
      */
-    virtual type_index get_protocol_types() const { return typeid(TYPES); }
+    SCC_NODISCARD type_index get_protocol_types() const override { return typeid(TYPES); }
 };
 /**
  * @brief Definition of the tlm_network_target_socket class.
@@ -159,15 +160,15 @@ struct tlm_network_target_socket
     /**
      * virtual destructor of the tlm_network_target_socket.
      */
-    virtual ~tlm_network_target_socket() = default;
+    ~tlm_network_target_socket() override = default;
     /**
      * Provides the kind() method to retrieve the socket's kind as string.
      */
-    virtual const char* kind() const { return "tlm_network_target_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlm_network_target_socket"; }
     /**
      * Returns the type index of the protocol types associated with this socket.
      */
-    virtual type_index get_protocol_types() const { return typeid(TYPES); }
+    SCC_NODISCARD type_index get_protocol_types() const override { return typeid(TYPES); }
 };
 } // namespace nw
 namespace scc {
@@ -179,4 +180,4 @@ template <> struct tlm_mm_traits<tlm::nw::tlm_network_baseprotocol_types> {
 } // namespace scc
 } // namespace tlm
 
-#endif /* _TLM_NW_TLM_NETWORK_SOCKETS_H_ */
+#endif /* TLM_NW_TLM_NETWORK_SOCKETS_H */

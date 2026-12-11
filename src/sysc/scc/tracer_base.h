@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_TRACER_BASE_H_
-#define _SCC_TRACER_BASE_H_
+#ifndef SCC_TRACER_BASE_H
+#define SCC_TRACER_BASE_H
 
 #include "utilities.h"
 #include <cci_configuration>
@@ -104,7 +104,7 @@ struct tracer_base : public sc_core::sc_module {
      * @brief destructor
      *
      */
-    ~tracer_base() {}
+    ~tracer_base() override = default;
     /**
      * @fn void set_trace_types(trace_types)
      * @brief set the types to trace
@@ -160,4 +160,4 @@ protected:
 
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_TRACER_BASE_H_ */
+#endif    /* SCC_TRACER_BASE_H */

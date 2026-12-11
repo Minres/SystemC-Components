@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_ZSTD_STREAMBUF_H_
-#define _UTIL_ZSTD_STREAMBUF_H_
+#ifndef UTIL_ZSTD_STREAMBUF_H
+#define UTIL_ZSTD_STREAMBUF_H
 
 #include <cctype>
 #include <climits>
@@ -40,24 +40,24 @@ protected:
     int_type underflow() override;
 
 private:
-    FILE* file_;
-    ZSTD_DCtx* dctx_;
-    std::vector<char> buffer_;
-    std::vector<char> inbuf_;
+    FILE* file;
+    ZSTD_DCtx* dctx;
+    std::vector<char> buffer;
+    std::vector<char> inbuf;
 };
 
 class zstd_stream : public std::istream {
 public:
     zstd_stream() = delete;
     explicit zstd_stream(const std::string& path)
-    : std::istream(&buf_)
-    , buf_(path) {
-        rdbuf(&buf_);
+    : std::istream(&buf)
+    , buf(path) {
+        rdbuf(&buf);
     }
 
 private:
-    zstd_streambuf buf_;
+    zstd_streambuf buf;
 };
 
 } // namespace util
-#endif // _UTIL_ZSTD_STREAMBUF_H_
+#endif // UTIL_ZSTD_STREAMBUF_H

@@ -52,8 +52,6 @@ static char const* const close_db_in_eos_name = "scc_tracer.close_db_in_eos";
 
 tracer::tracer(std::string const&& name, file_type tx_type, file_type sig_type, sc_core::sc_object* top, sc_core::sc_module_name const& nm)
 : tracer_base(nm)
-, txdb(nullptr)
-, lwtr_db(nullptr)
 , owned{sig_type != NONE} {
     init_cci_handles();
     if(sig_type == ENABLE)
@@ -76,18 +74,17 @@ tracer::tracer(std::string const&& name, file_type tx_type, file_type sig_type, 
     }
     if(trf)
         trf->set_time_unit(1, SC_PS);
-    init_tx_db(tx_type == ENABLE ? static_cast<file_type>(tx_trace_type_handle.get_cci_value().get<unsigned>()) : tx_type, std::move(name));
+    init_tx_db(tx_type == ENABLE ? static_cast<file_type>(tx_trace_type_handle.get_cci_value().get<unsigned>()) : tx_type,
+               std::move(name)); // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 }
 
 tracer::tracer(std::string const&& name, file_type tx_type, sc_core::sc_trace_file* tf, sc_core::sc_object* top,
                sc_core::sc_module_name const& nm)
-: tracer_base(nm)
-, txdb(nullptr)
-, lwtr_db(nullptr)
-, owned{false} {
+: tracer_base(nm) {
     init_cci_handles();
     trf = tf;
-    init_tx_db(tx_type == ENABLE ? static_cast<file_type>(tx_trace_type_handle.get_cci_value().get<unsigned>()) : tx_type, std::move(name));
+    init_tx_db(tx_type == ENABLE ? static_cast<file_type>(tx_trace_type_handle.get_cci_value().get<unsigned>()) : tx_type,
+               std::move(name)); // NOLINT(performance-move-const-arg) -- Required by the existing const-rvalue overload.
 }
 
 tracer::~tracer() {

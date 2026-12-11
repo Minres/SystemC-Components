@@ -103,7 +103,7 @@ namespace scv_tr {
 
 static gzFile my_text_file_p = nullptr;
 
-static void scv_tr_db_cbf(const scv_tr_db& _scv_tr_db, scv_tr_db::callback_reason reason, void* user_data_p) {
+static void scv_tr_db_cbf(const scv_tr_db& scv_tr_db, scv_tr_db::callback_reason reason, void* user_data_p) {
     // This is called from the scv_tr_db ctor.
 
     static std::string my_text_file_name("DEFAULT_scv_tr_TEXT.txt");
@@ -111,8 +111,8 @@ static void scv_tr_db_cbf(const scv_tr_db& _scv_tr_db, scv_tr_db::callback_reaso
     switch(reason) {
 
     case scv_tr_db::CREATE:
-        if((_scv_tr_db.get_name() != nullptr) && (strlen(_scv_tr_db.get_name()) != 0)) {
-            my_text_file_name = _scv_tr_db.get_name();
+        if((scv_tr_db.get_name() != nullptr) && (strlen(scv_tr_db.get_name()) != 0)) {
+            my_text_file_name = scv_tr_db.get_name();
         }
 
         my_text_file_p = gzopen(my_text_file_name.c_str(), "wb1"); // f, h, R
@@ -389,10 +389,10 @@ static void do_attributes(bool declare_attributes, // If false then print the va
     } break;
 
     default: {
-        std::array<char, 100> tmpString{};
-        sprintf(tmpString.data(), "Unsupported attribute type = %d", my_exts_p->get_type());
+        std::array<char, 100> tmp_string{};
+        sprintf(tmp_string.data(), "Unsupported attribute type = %d", my_exts_p->get_type());
 
-        _scv_message::message(_scv_message::TRANSACTION_RECORDING_INTERNAL, tmpString.data());
+        _scv_message::message(_scv_message::TRANSACTION_RECORDING_INTERNAL, tmp_string.data());
     }
     }
 }

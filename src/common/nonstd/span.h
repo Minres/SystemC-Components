@@ -1,3 +1,4 @@
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
 /*
 This is an implementation of C++20's std::span
 http://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/n4820.pdf
@@ -472,3 +473,5 @@ public:
 } // end namespace std
 
 #endif // TCB_SPAN_HPP_INCLUDED
+
+// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)

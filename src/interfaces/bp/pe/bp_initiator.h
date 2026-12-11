@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _BUS_BP_PE_BP_INITIATOR_H_
-#define _BUS_BP_PE_BP_INITIATOR_H_
+#ifndef BUS_BP_PE_BP_INITIATOR_H
+#define BUS_BP_PE_BP_INITIATOR_H
 
 #include <scc/ordered_semaphore.h>
 #include <scc/peq.h>
@@ -60,7 +60,7 @@ public:
     bp_initiator_b(sc_core::sc_module_name nm, sc_core::sc_port_b<tlm::tlm_fw_transport_if<tlm::tlm_base_protocol_types>>& port,
                    size_t transfer_width, bool coherent);
 
-    virtual ~bp_initiator_b();
+    ~bp_initiator_b() override;
 
     bp_initiator_b() = delete;
 
@@ -88,9 +88,6 @@ protected:
 private:
     sc_core::sc_clock* clk_if{nullptr};
     void end_of_elaboration() override { clk_if = dynamic_cast<sc_core::sc_clock*>(clk_i.get_interface()); }
-
-    unsigned m_clock_counter{0};
-    unsigned m_prev_clk_cnt{0};
 };
 
 /**
@@ -133,4 +130,4 @@ private:
 } /* namespace pe */
 } // namespace bp
 
-#endif /* _BUS_BP_PE_BP_INITIATOR_H_ */
+#endif /* BUS_BP_PE_BP_INITIATOR_H */

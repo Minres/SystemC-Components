@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_SCC_HIERARCHY_DUMPER_H_
-#define _SYSC_SCC_HIERARCHY_DUMPER_H_
+#ifndef SYSC_SCC_HIERARCHY_DUMPER_H
+#define SYSC_SCC_HIERARCHY_DUMPER_H
 
 #include <systemc>
 
@@ -50,7 +50,7 @@ public:
     /**
      * @brief Destroys the hierarchy_dumper object.
      */
-    virtual ~hierarchy_dumper();
+    ~hierarchy_dumper() override;
 
 private:
     std::string dump_hier_file_name{""};
@@ -64,4 +64,4 @@ private:
 };
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SYSC_SCC_HIERARCHY_DUMPER_H_ */
+#endif    /* SYSC_SCC_HIERARCHY_DUMPER_H */

@@ -22,11 +22,6 @@ using namespace sc_core;
 using namespace apb;
 using namespace apb::pe;
 
-namespace {
-uint8_t log2n(uint8_t siz) { return ((siz > 1) ? 1 + log2n(siz >> 1) : 0); }
-
-} // anonymous namespace
-
 apb_initiator_b::apb_initiator_b(sc_core::sc_module_name nm,
                                  sc_core::sc_port_b<tlm::tlm_fw_transport_if<tlm::tlm_base_protocol_types>>& port, size_t transfer_width,
                                  bool coherent)

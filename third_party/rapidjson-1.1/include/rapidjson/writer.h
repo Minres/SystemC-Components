@@ -366,7 +366,7 @@ protected:
             return true;
         }
 
-        char buffer[25];
+        char buffer[25] = {};
         char* end = internal::dtoa(d, buffer, maxDecimalPlaces_);
         PutReserve(*os_, static_cast<size_t>(end - buffer));
         for (char* p = buffer; p != end; ++p)

@@ -14,19 +14,20 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _TILELINK_TL_TLM_H_
-#define _TILELINK_TL_TLM_H_
+#ifndef TILELINK_TL_TLM_H
+#define TILELINK_TL_TLM_H
 
 #include <array>
 #include <cstdint>
 #include <tlm>
+#include <util/attributes.h>
 
 //! TLM2.0 components modeling APB
 namespace tilelink {
 /**
  * helper function to allow SFINAE
  */
-template <typename Enum> struct enable_for_enum { static const bool value = false; };
+template <typename ENUM> struct enable_for_enum { static const bool value = false; };
 /**
  * helper function to convert integer into class enums
  * @param t
@@ -110,22 +111,22 @@ enum param_e {
 };
 
 struct tilelink_extension : public tlm::tlm_extension<tilelink_extension> {
-    opcode_e get_opcode() const;
+    SCC_NODISCARD opcode_e get_opcode() const;
     void set_opcode(opcode_e);
 
-    param_e get_param() const;
+    SCC_NODISCARD param_e get_param() const;
     void set_param(param_e);
 
-    uint64_t get_source() const;
+    SCC_NODISCARD uint64_t get_source() const;
     void set_source(uint64_t);
 
-    uint64_t get_sink() const;
+    SCC_NODISCARD uint64_t get_sink() const;
     void set_sink(uint64_t);
 
-    bool is_corrupt() const;
+    SCC_NODISCARD bool is_corrupt() const;
     void set_corrupt(bool = true);
 
-    bool is_denied() const;
+    SCC_NODISCARD bool is_denied() const;
     void set_denied(bool = true);
 
     tilelink_extension() = default;
@@ -139,7 +140,7 @@ struct tilelink_extension : public tlm::tlm_extension<tilelink_extension> {
      * @brief the clone function to create deep copies of
      * @return pointer to heap-allocated extension
      */
-    tlm::tlm_extension_base* clone() const override;
+    SCC_NODISCARD tlm::tlm_extension_base* clone() const override;
     /**
      * @brief deep copy all values from ext
      * @param ext
@@ -162,8 +163,8 @@ using tl_phase = tlm::tlm_phase;
  * Since the protocoll defines additional non-ignorable phases a dedicated protocol traits class has to be defined.
  */
 struct tl_protocol_types {
-    typedef tl_payload tlm_payload_type;
-    typedef tl_phase tlm_phase_type;
+    using tlm_payload_type = tl_payload;
+    using tlm_phase_type = tl_phase;
 };
 /**
  * definition of the additional protocol phases
@@ -218,7 +219,7 @@ struct tlu_initiator_socket
      * @brief get the kind of this sc_object
      * @return the kind string
      */
-    const char* kind() const override { return "tlu_initiator_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlu_initiator_socket"; }
     // not the right version but we assume TLM is always bundled with SystemC
 #if SYSTEMC_VERSION >= 20181013 && SYSTEMC_VERSION < 20241015 // not the right version but we assume TLM is always bundled with SystemC
     /**
@@ -251,7 +252,7 @@ struct tlu_target_socket : public tlm::tlm_base_target_socket<BUSWIDTH, tlu_fw_t
      * @brief get the kind of this sc_object
      * @return the kind string
      */
-    const char* kind() const override { return "tlu_target_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlu_target_socket"; }
     // not the right version but we assume TLM is always bundled with SystemC
 #if SYSTEMC_VERSION >= 20181013 && SYSTEMC_VERSION < 20241015 // not the right version but we assume TLM is always bundled with SystemC
     /**
@@ -285,7 +286,7 @@ struct tlc_initiator_socket
      * @brief get the kind of this sc_object
      * @return the kind string
      */
-    const char* kind() const override { return "tlc_initiator_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlc_initiator_socket"; }
 #if SYSTEMC_VERSION >= 20181013 && SYSTEMC_VERSION < 20241015 // not the right version but we assume TLM is always bundled with SystemC
     /**
      * @brief get the type of protocol
@@ -317,7 +318,7 @@ struct tlc_target_socket : public tlm::tlm_base_target_socket<BUSWIDTH, tlc_fw_t
      * @brief get the kind of this sc_object
      * @return the kind string
      */
-    const char* kind() const override { return "tlc_target_socket"; }
+    SCC_NODISCARD const char* kind() const override { return "tlc_target_socket"; }
     // not the right version but we assume TLM is always bundled with SystemC
 #if SYSTEMC_VERSION >= 20181013 && SYSTEMC_VERSION < 20241015 // not the right version but we assume TLM is always bundled with SystemC
     /**
@@ -368,4 +369,4 @@ inline void tilelink_extension::copy_from(const tlm::tlm_extension_base& ext) {
 }
 } // namespace tilelink
 
-#endif /* _TILELINK_TL_TLM_H_ */
+#endif /* TILELINK_TL_TLM_H */

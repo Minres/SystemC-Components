@@ -183,23 +183,17 @@ protected:
     // support methods
     bool in_use() {
         if(value > 0) {
-            if(queue[1].size()) {
-                if(queue[1].front() == sc_core::sc_get_current_process_handle()) {
-                    queue[1].pop_front();
-                    return false;
-                }
-            } else {
-                if(queue[0].front() == sc_core::sc_get_current_process_handle()) {
-                    queue[0].pop_front();
-                    return false;
-                }
+            auto& pending = queue[queue[1].empty() ? 0 : 1];
+            if(!pending.empty() && pending.front() == sc_core::sc_get_current_process_handle()) {
+                pending.pop_front();
+                return false;
             }
         }
         return true;
     }
 
     // error reporting
-    void report_error(const char* id, const char* add_msg = 0) const;
+    void report_error(const char* id, const char* add_msg = nullptr) const;
 
 protected:
     sc_core::sc_event free_evt; // event to block on when m_value is negative
@@ -213,8 +207,8 @@ protected:
 template <unsigned CAPACITY> struct ordered_semaphore_t : public ordered_semaphore {
     explicit ordered_semaphore_t()
     : ordered_semaphore(CAPACITY) {}
-    ordered_semaphore_t(const char* name_)
-    : ordered_semaphore(name_, CAPACITY) {}
+    ordered_semaphore_t(const char* name)
+    : ordered_semaphore(name, CAPACITY) {}
 };
 
 } // namespace scc

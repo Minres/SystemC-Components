@@ -17,36 +17,36 @@
 #include "zstd_streambuf.h"
 
 util::zstd_streambuf::zstd_streambuf(const std::string& path)
-: file_(fopen(path.c_str(), "rb"))
-, buffer_(64 * 1024)
-, inbuf_(64 * 1024) {
-    if(!file_)
+: file(fopen(path.c_str(), "rb"))
+, buffer(size_t{64} * 1024)
+, inbuf(size_t{64} * 1024) {
+    if(!file)
         throw std::runtime_error("fopen failed");
 
-    dctx_ = ZSTD_createDCtx();
-    if(!dctx_)
+    dctx = ZSTD_createDCtx();
+    if(!dctx)
         throw std::runtime_error("ZSTD_createDCtx failed");
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data());
+    setg(buffer.data(), buffer.data(), buffer.data());
 }
 
 util::zstd_streambuf::~zstd_streambuf() {
-    if(dctx_)
-        ZSTD_freeDCtx(dctx_);
+    if(dctx)
+        ZSTD_freeDCtx(dctx);
 
-    if(file_)
-        fclose(file_);
+    if(file)
+        fclose(file);
 }
 
 auto util::zstd_streambuf::underflow() -> int_type {
-    size_t inSize = fread(inbuf_.data(), 1, inbuf_.size(), file_);
-    if(inSize == 0)
+    size_t in_size = fread(inbuf.data(), 1, inbuf.size(), file);
+    if(in_size == 0)
         return traits_type::eof();
 
-    size_t outSize = ZSTD_decompressDCtx(dctx_, buffer_.data(), buffer_.size(), inbuf_.data(), inSize);
-    if(ZSTD_isError(outSize))
+    size_t out_size = ZSTD_decompressDCtx(dctx, buffer.data(), buffer.size(), inbuf.data(), in_size);
+    if(ZSTD_isError(out_size))
         return traits_type::eof();
 
-    setg(buffer_.data(), buffer_.data(), buffer_.data() + outSize);
+    setg(buffer.data(), buffer.data(), buffer.data() + out_size);
     return traits_type::to_int_type(*gptr());
 }

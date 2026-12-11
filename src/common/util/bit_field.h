@@ -18,8 +18,8 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ---------------------------------------------------------*/
 
-#ifndef __CPP11OM_BITFIELD_H__
-#define __CPP11OM_BITFIELD_H__
+#ifndef CPP11OM_BITFIELD_H
+#define CPP11OM_BITFIELD_H
 
 #include <cassert>
 /**
@@ -182,4 +182,4 @@ public:
 
 #define END_BF_DECL() }
 /**@}*/
-#endif // __CPP11OM_BITFIELD_H__
+#endif // CPP11OM_BITFIELD_H

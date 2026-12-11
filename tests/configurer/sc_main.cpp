@@ -31,6 +31,7 @@
  *  @date     29th April, 2011 (Friday)
  */
 
+#include <limits>
 #include <scc/cci_util.h>
 #include <scc/configurer.h>
 #include <string>
@@ -50,6 +51,18 @@ int sc_main(int sc_argc, char* sc_argv[]) {
     scc::configurer cfg(sc_argc == 2 ? sc_argv[1] : "test.yaml");
     cfg.dump_configuration("dump.yaml", true);
     cci::cci_originator sc_main_orig("SC_MAIN");
+    cci::cci_param<int64_t> signed_limit{"signed_limit", 0, "Signed parsing regression", cci::CCI_ABSOLUTE_NAME, sc_main_orig};
+    cfg.set_value_from_str("signed_limit", "-9223372036854775808");
+    if(signed_limit.get_value() != std::numeric_limits<int64_t>::min())
+        SC_REPORT_ERROR("configurer", "INT64_MIN was not preserved");
+    cci::cci_param<float> signed_fraction{"signed_fraction", 0.0f, "Fraction parsing regression", cci::CCI_ABSOLUTE_NAME, sc_main_orig};
+    cfg.set_value_from_str("signed_fraction", "-0.5");
+    if(signed_fraction.get_value() != -0.5f)
+        SC_REPORT_ERROR("configurer", "Negative floating point sign was lost");
+    cci::cci_param<std::string> empty_text{"empty_text", "initial", "Empty parsing regression", cci::CCI_ABSOLUTE_NAME, sc_main_orig};
+    cfg.set_value_from_str("empty_text", "");
+    if(!empty_text.get_value().empty())
+        SC_REPORT_ERROR("configurer", "Empty input was interpreted as a number");
     cci::cci_param<int> int_param0{"int_param0", 0, "This is parameter 1", cci::CCI_ABSOLUTE_NAME, sc_main_orig};
     cci::cci_param<int> int_param1{"int_param1", 1, "This is parameter 3", cci::CCI_ABSOLUTE_NAME, sc_main_orig};
     cci::cci_param<int64_t> int64_param0{"int64_param0", 10, "This is parameter 2", cci::CCI_ABSOLUTE_NAME, sc_main_orig};

@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _CXS_CXS_TLM_H_
-#define _CXS_CXS_TLM_H_
+#ifndef CXS_CXS_TLM_H
+#define CXS_CXS_TLM_H
 
 #include <cci_configuration>
 #include <cstdint>
@@ -27,6 +27,7 @@
 #include <tlm/nw/tlm_network_sockets.h>
 #include <tlm/scc/tlm_gp_shared.h>
 #include <tlm/scc/tlm_mm.h>
+#include <util/attributes.h>
 
 //! @brief CXS TLM utilities
 namespace cxs {
@@ -107,13 +108,13 @@ using cxs_pkt_shared_ptr = tlm::scc::tlm_payload_shared_ptr<cxs_packet_payload>;
 using cxs_pkt_mm = tlm::scc::tlm_mm<cxs_packet_types, false>;
 
 struct cxs_packet_extension : public tlm::tlm_extension<cxs_packet_extension> {
-    virtual tlm_extension_base* clone() const override {
+    SCC_NODISCARD tlm_extension_base* clone() const override {
         auto ret = new cxs_packet_extension();
         *ret = *this;
         return ret;
     }
     void copy_from(tlm_extension_base const& ext) override { *this = dynamic_cast<cxs_packet_extension const&>(ext); }
-    virtual ~cxs_packet_extension() = default;
+    ~cxs_packet_extension() override = default;
 
     std::vector<cxs_pkt_shared_ptr> packets;
 };
@@ -247,7 +248,8 @@ private:
             } else {
                 // packet fits into current flit length
                 ptr->end |= 1u << end_ptr_idx;
-                ptr->end_ptr[end_ptr_idx++] = (next_bucket * BUCKET_SIZE + remaining_bytes + 1) / 4 - 1; // end pointer is 4 byte aligned
+                ptr->end_ptr[end_ptr_idx++] =
+                    (static_cast<size_t>(next_bucket) * BUCKET_SIZE + remaining_bytes + 1) / 4 - 1; // end pointer is 4 byte aligned
                 ptr->last = true;
                 next_bucket += bucketed_size;
                 ext->packets.push_back(trans);
@@ -433,7 +435,8 @@ struct cxs_channel : public sc_core::sc_module,
             if(tx_clock_period.get_value().value()) {
                 auto exit_cycle =
                     (sc_core::sc_time_stamp().value() + channel_delay.get_value().value()) / tx_clock_period.get_value().value() + 1;
-                fw_peq.notify(cxs_flit_shared_ptr(&trans), tx_clock_period.get_value() * exit_cycle - sc_core::sc_time_stamp());
+                fw_peq.notify(cxs_flit_shared_ptr(&trans),
+                              scc::cycles_to_time(tx_clock_period.get_value(), exit_cycle) - sc_core::sc_time_stamp());
             } else
                 fw_peq.notify(cxs_flit_shared_ptr(&trans), channel_delay.get_value());
             if(rx_clock_period.get_value() > sc_core::SC_ZERO_TIME)
@@ -454,7 +457,8 @@ struct cxs_channel : public sc_core::sc_module,
             if(rx_clock_period.get_value().value()) {
                 auto exit_cycle =
                     (sc_core::sc_time_stamp().value() + channel_delay.get_value().value()) / rx_clock_period.get_value().value() + 1;
-                bw_peq.notify(cxs_flit_shared_ptr(&trans), rx_clock_period.get_value() * exit_cycle - sc_core::sc_time_stamp());
+                bw_peq.notify(cxs_flit_shared_ptr(&trans),
+                              scc::cycles_to_time(rx_clock_period.get_value(), exit_cycle) - sc_core::sc_time_stamp());
             } else
                 bw_peq.notify(cxs_flit_shared_ptr(&trans), channel_delay.get_value());
             if(tx_clock_period.get_value() > sc_core::SC_ZERO_TIME)
@@ -481,10 +485,9 @@ private:
     }
 
     void fw() {
-        auto cur_cycle = sc_core::sc_time_stamp() / tx_clock_period.get_value();
         if(fw_resp.triggered() && tx_clock_period.get_value().value()) {
             auto next_cycle = sc_core::sc_time_stamp().value() / tx_clock_period.get_value().value() + 1;
-            next_trigger(tx_clock_period.get_value() * next_cycle - sc_core::sc_time_stamp());
+            next_trigger(scc::cycles_to_time(tx_clock_period.get_value(), next_cycle) - sc_core::sc_time_stamp());
             return;
         }
         while(fw_peq.has_next()) {
@@ -507,7 +510,7 @@ private:
     void bw() {
         if(bw_resp.triggered() && rx_clock_period.get_value().value()) {
             auto next_cycle = sc_core::sc_time_stamp().value() / rx_clock_period.get_value().value() + 1;
-            next_trigger(rx_clock_period.get_value() * next_cycle - sc_core::sc_time_stamp());
+            next_trigger(scc::cycles_to_time(rx_clock_period.get_value(), next_cycle) - sc_core::sc_time_stamp());
             return;
         }
         while(bw_peq.has_next()) {
@@ -555,4 +558,4 @@ void record(SCVNS scv_tr_handle& handle, cxs::cxs_flit_payload const& o);
 }
 } // namespace nw
 } // namespace tlm
-#endif // _CXS_CXS_TLM_H_
+#endif // CXS_CXS_TLM_H

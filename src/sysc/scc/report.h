@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_REPORT_H_
-#define _SCC_REPORT_H_
+#ifndef SCC_REPORT_H
+#define SCC_REPORT_H
 
 #include "utilities.h"
 #include <cci_configuration>
@@ -100,10 +100,10 @@ static const std::unordered_map<std::string, scc::log> log_level_lut = {
  * @param logLevel the logging level
  * @return the log level
  */
-inline log as_log(int logLevel) {
-    assert(logLevel >= static_cast<int>(log::NONE) && logLevel <= static_cast<int>(log::TRACEALL));
+inline log as_log(int log_level) {
+    assert(log_level >= static_cast<int>(log::NONE) && log_level <= static_cast<int>(log::TRACEALL));
     std::array<const log, 8> m = {{log::NONE, log::FATAL, log::ERROR, log::WARNING, log::INFO, log::DEBUG, log::TRACE, log::TRACEALL}};
-    return m[logLevel];
+    return m[log_level];
 }
 /**
  * @fn std::istream& operator >>(std::istream&, log&)
@@ -366,8 +366,7 @@ template <sc_core::sc_severity SEVERITY> struct ScLogger {
      * @param verbosity the log level
      */
     ScLogger(const char* file, int line, int verbosity = sc_core::SC_MEDIUM)
-    : t(nullptr)
-    , file(file)
+    : file(file)
     , line(line)
     , level(verbosity){};
 
@@ -517,7 +516,7 @@ public:
      * @brief destructor restoring the output stream buffer
      *
      */
-    ~stream_redirection();
+    ~stream_redirection() override;
     /**
      * @fn void reset()
      * @brief reset the stream redirection and restore output buffer of the stream
@@ -552,4 +551,4 @@ template <> inline bool cci_value_converter<scc::log>::unpack(scc::log& dst, cci
     return false;
 }
 } // namespace cci
-#endif /* _SCC_REPORT_H_ */
+#endif /* SCC_REPORT_H */

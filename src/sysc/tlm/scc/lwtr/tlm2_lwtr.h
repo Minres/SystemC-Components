@@ -28,6 +28,8 @@
 #include <tlm/scc/tlm_gp_shared.h>
 #include <tlm/scc/tlm_mm.h>
 #include <unordered_map>
+#include <util/attributes.h>
+#include <utility>
 
 /**
  * LWTR components for TLM2
@@ -75,8 +77,8 @@ struct link_pred_ext : public tlm::tlm_extension<link_pred_ext> {
      *
      * \return a pointer to the cloned extension
      */
-    tlm_extension_base* clone() const override {
-        link_pred_ext* t = new link_pred_ext(this->txHandle, this->creator);
+    SCC_NODISCARD tlm_extension_base* clone() const override {
+        auto* t = new link_pred_ext(this->txHandle, this->creator);
         return t;
     }
     /**
@@ -89,9 +91,9 @@ struct link_pred_ext : public tlm::tlm_extension<link_pred_ext> {
     /**
      * \brief Constructor
      */
-    link_pred_ext(tx_handle handle, void const* creator_)
+    link_pred_ext(tx_handle const& handle, void const* creator)
     : txHandle(handle)
-    , creator(creator_) {}
+    , creator(creator) {}
     tx_handle txHandle;
     void const* creator;
 };
@@ -167,24 +169,24 @@ public:
         initialize_streams();
     }
 
-    virtual ~tlm2_lwtr() override {
+    ~tlm2_lwtr() override {
         nbtx_req_handle_map.clear();
         nbtx_last_req_handle_map.clear();
-        delete b_streamHandle;
-        for(auto* p : b_trHandle)
+        delete b_stream_handle;
+        for(auto* p : b_tr_handle)
             delete p; // NOLINT
-        delete b_streamHandleTimed;
-        for(auto* p : b_trTimedHandle)
+        delete b_stream_handle_timed;
+        for(auto* p : b_tr_timed_handle)
             delete p; // NOLINT
-        delete nb_streamHandle;
-        for(auto* p : nb_trHandle)
+        delete nb_stream_handle;
+        for(auto* p : nb_tr_handle)
             delete p; // NOLINT
-        delete nb_streamHandleTimed;
-        for(auto* p : nb_trTimedHandle)
+        delete nb_stream_handle_timed;
+        for(auto* p : nb_tr_timed_handle)
             delete p; // NOLINT
-        delete dmi_streamHandle;
-        delete dmi_trGetHandle;
-        delete dmi_trInvalidateHandle;
+        delete dmi_stream_handle;
+        delete dmi_tr_get_handle;
+        delete dmi_tr_invalidate_handle;
     }
 
     // TLM-2.0 interface methods for initiator and target sockets, surrounded with
@@ -275,33 +277,33 @@ private:
     //! the relationship name handles
     ::lwtr::tx_relation_handle pred_succ_hndl{0}, par_chld_hndl{0};
     //! blocking transaction recording stream handle
-    tx_fiber* b_streamHandle{nullptr};
+    tx_fiber* b_stream_handle{nullptr};
     //! transaction generator handle for blocking transactions
-    std::array<tx_generator<sc_core::sc_time, sc_core::sc_time>*, 3> b_trHandle{{nullptr, nullptr, nullptr}};
+    std::array<tx_generator<sc_core::sc_time, sc_core::sc_time>*, 3> b_tr_handle{{nullptr, nullptr, nullptr}};
     //! timed blocking transaction recording stream handle
-    tx_fiber* b_streamHandleTimed{nullptr};
+    tx_fiber* b_stream_handle_timed{nullptr};
     //! transaction generator handle for blocking transactions with annotated
     //! delays
-    std::array<tx_generator<>*, 3> b_trTimedHandle{{nullptr, nullptr, nullptr}};
+    std::array<tx_generator<>*, 3> b_tr_timed_handle{{nullptr, nullptr, nullptr}};
 
-    enum DIR { FW, BW, REQ = FW, RESP = BW };
+    enum dir { FW, BW, REQ = FW, RESP = BW };
     //! non-blocking transaction recording stream handle
-    tx_fiber* nb_streamHandle{nullptr};
+    tx_fiber* nb_stream_handle{nullptr};
     //! non-blocking transaction recording stream handle with timing
-    tx_fiber* nb_streamHandleTimed{nullptr};
+    tx_fiber* nb_stream_handle_timed{nullptr};
     //! transaction generator handle for non-blocking transactions
-    std::array<tx_generator<std::string, std::string>*, 2> nb_trHandle{{nullptr, nullptr}};
+    std::array<tx_generator<std::string, std::string>*, 2> nb_tr_handle{{nullptr, nullptr}};
     //! transaction generator handle for non-blocking transactions with annotated delays
-    std::array<tx_generator<>*, 2> nb_trTimedHandle{{nullptr, nullptr}};
+    std::array<tx_generator<>*, 2> nb_tr_timed_handle{{nullptr, nullptr}};
     std::unordered_map<uint64_t, tx_handle> nbtx_req_handle_map;
     std::unordered_map<uint64_t, tx_handle> nbtx_last_req_handle_map;
     std::unordered_map<uint64_t, tx_handle> nbtx_resp_handle_map;
     std::unordered_map<uint64_t, tx_handle> nbtx_last_resp_handle_map;
     //! dmi transaction recording stream handle
-    tx_fiber* dmi_streamHandle{nullptr};
+    tx_fiber* dmi_stream_handle{nullptr};
     //! transaction generator handle for DMI transactions
-    tx_generator<>* dmi_trGetHandle{nullptr};
-    tx_generator<sc_dt::uint64, sc_dt::uint64>* dmi_trInvalidateHandle{nullptr};
+    tx_generator<>* dmi_tr_get_handle{nullptr};
+    tx_generator<sc_dt::uint64, sc_dt::uint64>* dmi_tr_invalidate_handle{nullptr};
 
 protected:
     void initialize_streams() {
@@ -309,36 +311,36 @@ protected:
             pred_succ_hndl = m_db->create_relation("PREDECESSOR_SUCCESSOR");
             par_chld_hndl = m_db->create_relation("PARENT_CHILD");
         }
-        if(isRecordingBlockingTxEnabled() && !b_streamHandle) {
-            b_streamHandle = new tx_fiber((full_name + "_bl").c_str(), "[TLM][base-protocol][b]", m_db);
-            b_trHandle[tlm::TLM_READ_COMMAND] =
-                new tx_generator<sc_core::sc_time, sc_core::sc_time>("read", *b_streamHandle, "start_delay", "end_delay");
-            b_trHandle[tlm::TLM_WRITE_COMMAND] =
-                new tx_generator<sc_core::sc_time, sc_core::sc_time>("write", *b_streamHandle, "start_delay", "end_delay");
-            b_trHandle[tlm::TLM_IGNORE_COMMAND] =
-                new tx_generator<sc_core::sc_time, sc_core::sc_time>("ignore", *b_streamHandle, "start_delay", "end_delay");
+        if(isRecordingBlockingTxEnabled() && !b_stream_handle) {
+            b_stream_handle = new tx_fiber((full_name + "_bl").c_str(), "[TLM][base-protocol][b]", m_db);
+            b_tr_handle[tlm::TLM_READ_COMMAND] =
+                new tx_generator<sc_core::sc_time, sc_core::sc_time>("read", *b_stream_handle, "start_delay", "end_delay");
+            b_tr_handle[tlm::TLM_WRITE_COMMAND] =
+                new tx_generator<sc_core::sc_time, sc_core::sc_time>("write", *b_stream_handle, "start_delay", "end_delay");
+            b_tr_handle[tlm::TLM_IGNORE_COMMAND] =
+                new tx_generator<sc_core::sc_time, sc_core::sc_time>("ignore", *b_stream_handle, "start_delay", "end_delay");
             if(enableTimedTracing.get_value()) {
-                b_streamHandleTimed = new tx_fiber((full_name + "_bl_timed").c_str(), "[TLM][base-protocol][b][timed]", m_db);
-                b_trTimedHandle[tlm::TLM_READ_COMMAND] = new tx_generator<>("read", *b_streamHandleTimed);
-                b_trTimedHandle[tlm::TLM_WRITE_COMMAND] = new tx_generator<>("write", *b_streamHandleTimed);
-                b_trTimedHandle[tlm::TLM_IGNORE_COMMAND] = new tx_generator<>("ignore", *b_streamHandleTimed);
+                b_stream_handle_timed = new tx_fiber((full_name + "_bl_timed").c_str(), "[TLM][base-protocol][b][timed]", m_db);
+                b_tr_timed_handle[tlm::TLM_READ_COMMAND] = new tx_generator<>("read", *b_stream_handle_timed);
+                b_tr_timed_handle[tlm::TLM_WRITE_COMMAND] = new tx_generator<>("write", *b_stream_handle_timed);
+                b_tr_timed_handle[tlm::TLM_IGNORE_COMMAND] = new tx_generator<>("ignore", *b_stream_handle_timed);
             }
         }
-        if(isRecordingNonBlockingTxEnabled() && !nb_streamHandle) {
-            nb_streamHandle = new tx_fiber((full_name + "_nb").c_str(), "[TLM][base-protocol][nb]", m_db);
-            nb_trHandle[FW] = new tx_generator<std::string, std::string>("fw", *nb_streamHandle, "tlm_phase", "tlm_phase[return_path]");
-            nb_trHandle[BW] = new tx_generator<std::string, std::string>("bw", *nb_streamHandle, "tlm_phase", "tlm_phase[return_path]");
+        if(isRecordingNonBlockingTxEnabled() && !nb_stream_handle) {
+            nb_stream_handle = new tx_fiber((full_name + "_nb").c_str(), "[TLM][base-protocol][nb]", m_db);
+            nb_tr_handle[FW] = new tx_generator<std::string, std::string>("fw", *nb_stream_handle, "tlm_phase", "tlm_phase[return_path]");
+            nb_tr_handle[BW] = new tx_generator<std::string, std::string>("bw", *nb_stream_handle, "tlm_phase", "tlm_phase[return_path]");
             if(enableTimedTracing.get_value()) {
-                nb_streamHandleTimed = new tx_fiber((full_name + "_nb_timed").c_str(), "[TLM][base-protocol][nb][timed]", m_db);
-                nb_trTimedHandle[FW] = new tx_generator<>("request", *nb_streamHandleTimed);
-                nb_trTimedHandle[BW] = new tx_generator<>("response", *nb_streamHandleTimed);
+                nb_stream_handle_timed = new tx_fiber((full_name + "_nb_timed").c_str(), "[TLM][base-protocol][nb][timed]", m_db);
+                nb_tr_timed_handle[FW] = new tx_generator<>("request", *nb_stream_handle_timed);
+                nb_tr_timed_handle[BW] = new tx_generator<>("response", *nb_stream_handle_timed);
             }
         }
-        if(m_db && enableDmiTracing.get_value() && !dmi_streamHandle) {
-            dmi_streamHandle = new tx_fiber((full_name + "_dmi").c_str(), "[TLM][base-protocol][dmi]", m_db);
-            dmi_trGetHandle = new tx_generator<>("get", *dmi_streamHandle);
-            dmi_trInvalidateHandle =
-                new tx_generator<sc_dt::uint64, sc_dt::uint64>("invalidate", *dmi_streamHandle, "start_addr", "end_addr");
+        if(m_db && enableDmiTracing.get_value() && !dmi_stream_handle) {
+            dmi_stream_handle = new tx_fiber((full_name + "_dmi").c_str(), "[TLM][base-protocol][dmi]", m_db);
+            dmi_tr_get_handle = new tx_generator<>("get", *dmi_stream_handle);
+            dmi_tr_invalidate_handle =
+                new tx_generator<sc_dt::uint64, sc_dt::uint64>("invalidate", *dmi_stream_handle, "start_addr", "end_addr");
         }
     }
 
@@ -384,53 +386,53 @@ template <typename TYPES> void tlm2_lwtr<TYPES>::b_transport(typename TYPES::tlm
         return;
     }
     // Get a handle for the new transaction
-    tx_handle h = b_trHandle[trans.get_command()]->begin_tx(delay);
+    tx_handle h = b_tr_handle[trans.get_command()]->begin_tx(delay);
     tx_handle htim;
     /*************************************************************************
      * do the timed notification
      *************************************************************************/
-    if(b_streamHandleTimed)
-        htim = b_trTimedHandle[trans.get_command()]->begin_tx_delayed(sc_core::sc_time_stamp() + delay, par_chld_hndl, h);
+    if(b_stream_handle_timed)
+        htim = b_tr_timed_handle[trans.get_command()]->begin_tx_delayed(sc_core::sc_time_stamp() + delay, par_chld_hndl, h);
 
     if(registered)
-        for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-            if(extensionRecording) {
-                extensionRecording->recordBeginTx(h, trans);
+        for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+            if(extension_recording) {
+                extension_recording->recordBeginTx(h, trans);
                 if(htim.is_valid())
-                    extensionRecording->recordBeginTx(htim, trans);
+                    extension_recording->recordBeginTx(htim, trans);
             }
-    link_pred_ext* preExt = nullptr;
+    link_pred_ext* pre_ext = nullptr;
 
-    trans.get_extension(preExt);
-    if(preExt == nullptr) { // we are the first recording this transaction
-        preExt = new link_pred_ext(h, this);
+    trans.get_extension(pre_ext);
+    if(pre_ext == nullptr) { // we are the first recording this transaction
+        pre_ext = new link_pred_ext(h, this);
         if(trans.has_mm())
-            trans.set_auto_extension(preExt);
+            trans.set_auto_extension(pre_ext);
         else
-            trans.set_extension(preExt);
+            trans.set_extension(pre_ext);
     } else {
-        h.add_relation(pred_succ_hndl, preExt->txHandle);
+        h.add_relation(pred_succ_hndl, pre_ext->txHandle);
     }
-    tx_handle preTx{preExt->txHandle};
-    preExt->txHandle = h;
+    tx_handle pre_tx{pre_ext->txHandle};
+    pre_ext->txHandle = h;
     fw_port->b_transport(trans, delay);
-    trans.get_extension(preExt);
-    if(preExt->creator == this) {
+    trans.get_extension(pre_ext);
+    if(pre_ext->creator == this) {
         // clean-up the extension if this is the original creator
         trans.set_extension(static_cast<link_pred_ext*>(nullptr));
         if(!trans.has_mm()) {
-            delete preExt;
+            delete pre_ext;
         }
     } else {
-        preExt->txHandle = preTx;
+        pre_ext->txHandle = pre_tx;
     }
     h.record_attribute("trans", trans);
     if(registered)
-        for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-            if(extensionRecording) {
-                extensionRecording->recordEndTx(h, trans);
+        for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+            if(extension_recording) {
+                extension_recording->recordEndTx(h, trans);
                 if(htim.is_active())
-                    extensionRecording->recordEndTx(htim, trans);
+                    extension_recording->recordEndTx(htim, trans);
             }
     // End the transaction
     h.end_tx(delay);
@@ -450,30 +452,30 @@ tlm::tlm_sync_enum tlm2_lwtr<TYPES>::nb_transport_fw(typename TYPES::tlm_payload
      * prepare recording
      *************************************************************************/
     // Get a handle for the new transaction
-    tx_handle h = nb_trHandle[FW]->begin_tx(phase2string(phase));
-    link_pred_ext* preExt = nullptr;
-    trans.get_extension(preExt);
-    if(preExt == nullptr) { // we are the first recording this transaction
-        preExt = new link_pred_ext(h, this);
+    tx_handle h = nb_tr_handle[FW]->begin_tx(phase2string(phase));
+    link_pred_ext* pre_ext = nullptr;
+    trans.get_extension(pre_ext);
+    if(pre_ext == nullptr) { // we are the first recording this transaction
+        pre_ext = new link_pred_ext(h, this);
         if(trans.has_mm())
-            trans.set_auto_extension(preExt);
+            trans.set_auto_extension(pre_ext);
         else
-            trans.set_extension(preExt);
+            trans.set_extension(pre_ext);
     } else {
         // link handle if we have a predecessor
-        h.add_relation(pred_succ_hndl, preExt->txHandle);
+        h.add_relation(pred_succ_hndl, pre_ext->txHandle);
     }
     // update the extension
-    preExt->txHandle = h;
+    pre_ext->txHandle = h;
     h.record_attribute("delay", delay);
     if(registered)
-        for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-            if(extensionRecording)
-                extensionRecording->recordBeginTx(h, trans);
+        for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+            if(extension_recording)
+                extension_recording->recordBeginTx(h, trans);
     /*************************************************************************
      * do the timed notification
      *************************************************************************/
-    if(nb_streamHandleTimed) {
+    if(nb_stream_handle_timed) {
         record_nb_tx(trans, phase, delay, h);
     }
     /*************************************************************************
@@ -487,29 +489,29 @@ tlm::tlm_sync_enum tlm2_lwtr<TYPES>::nb_transport_fw(typename TYPES::tlm_payload
     h.record_attribute("delay[return_path]", delay);
     h.record_attribute("trans", trans);
     if(registered)
-        for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-            if(extensionRecording)
-                extensionRecording->recordEndTx(h, trans);
+        for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+            if(extension_recording)
+                extension_recording->recordEndTx(h, trans);
     // get the extension and free the memory if it was mine
     if(status == tlm::TLM_COMPLETED || (status == tlm::TLM_ACCEPTED && phase == tlm::END_RESP)) {
-        trans.get_extension(preExt);
-        if(preExt && preExt->creator == this) {
+        trans.get_extension(pre_ext);
+        if(pre_ext && pre_ext->creator == this) {
             trans.set_extension(static_cast<link_pred_ext*>(nullptr));
             if(!trans.has_mm()) {
-                delete preExt;
+                delete pre_ext;
             }
         }
         /*************************************************************************
          * do the timed notification if req. finished here
          *************************************************************************/
-        if(nb_streamHandleTimed) {
+        if(nb_stream_handle_timed) {
             record_nb_tx(trans, phase, delay, h);
         }
-    } else if(nb_streamHandleTimed && status == tlm::TLM_UPDATED) {
+    } else if(nb_stream_handle_timed && status == tlm::TLM_UPDATED) {
         record_nb_tx(trans, phase, delay, h);
     }
     // End the transaction
-    nb_trHandle[FW]->end_tx(h, phase2string(phase));
+    nb_tr_handle[FW]->end_tx(h, phase2string(phase));
     return status;
 }
 
@@ -521,25 +523,25 @@ tlm::tlm_sync_enum tlm2_lwtr<TYPES>::nb_transport_bw(typename TYPES::tlm_payload
     /*************************************************************************
      * prepare recording
      *************************************************************************/
-    link_pred_ext* preExt = nullptr;
-    trans.get_extension(preExt);
+    link_pred_ext* pre_ext = nullptr;
+    trans.get_extension(pre_ext);
     // Get a handle for the new transaction
-    tx_handle h = nb_trHandle[BW]->begin_tx(phase2string(phase));
+    tx_handle h = nb_tr_handle[BW]->begin_tx(phase2string(phase));
     // link handle if we have a predecessor and that's not ourself
-    if(preExt) {
-        h.add_relation(pred_succ_hndl, preExt->txHandle);
+    if(pre_ext) {
+        h.add_relation(pred_succ_hndl, pre_ext->txHandle);
         // and set the extension handle to this transaction
-        preExt->txHandle = h;
+        pre_ext->txHandle = h;
     }
     // and set the extension handle to this transaction
     h.record_attribute("delay", delay);
-    for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-        if(extensionRecording)
-            extensionRecording->recordBeginTx(h, trans);
+    for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+        if(extension_recording)
+            extension_recording->recordBeginTx(h, trans);
     /*************************************************************************
      * do the timed notification
      *************************************************************************/
-    if(nb_streamHandleTimed) {
+    if(nb_stream_handle_timed) {
         record_nb_tx(trans, phase, delay, h);
     }
     /*************************************************************************
@@ -553,30 +555,30 @@ tlm::tlm_sync_enum tlm2_lwtr<TYPES>::nb_transport_bw(typename TYPES::tlm_payload
     h.record_attribute("delay[return_path]", delay);
     h.record_attribute("trans", trans);
     if(registered)
-        for(auto& extensionRecording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
-            if(extensionRecording)
-                extensionRecording->recordEndTx(h, trans);
+        for(auto& extension_recording : lwtr4tlm2_extension_registry<TYPES>::inst().get())
+            if(extension_recording)
+                extension_recording->recordEndTx(h, trans);
     // get the extension and free the memory if it was mine
     if(status == tlm::TLM_COMPLETED || (status == tlm::TLM_UPDATED && phase == tlm::END_RESP)) {
         // the transaction is finished
-        if(preExt && preExt->creator == this) {
+        if(pre_ext && pre_ext->creator == this) {
             // clean-up the extension if this is the original creator
             trans.set_extension(static_cast<link_pred_ext*>(nullptr));
             if(!trans.has_mm()) {
-                delete preExt;
+                delete pre_ext;
             }
         }
         /*************************************************************************
          * do the timed notification if req. finished here
          *************************************************************************/
-        if(nb_streamHandleTimed) {
+        if(nb_stream_handle_timed) {
             record_nb_tx(trans, phase, delay, h);
         }
-    } else if(nb_streamHandleTimed && status == tlm::TLM_UPDATED) {
+    } else if(nb_stream_handle_timed && status == tlm::TLM_UPDATED) {
         record_nb_tx(trans, phase, delay, h);
     }
     // End the transaction
-    nb_trHandle[BW]->end_tx(h, phase2string(phase));
+    nb_tr_handle[BW]->end_tx(h, phase2string(phase));
     return status;
 }
 template <typename TYPES>
@@ -587,7 +589,7 @@ void tlm2_lwtr<TYPES>::record_nb_tx(typename TYPES::tlm_payload_type& trans, con
     auto t = sc_core::sc_time_stamp() + delay;
     auto id = reinterpret_cast<uintptr_t>(&trans);
     if(phase == tlm::BEGIN_REQ) {
-        h = nb_trTimedHandle[REQ]->begin_tx_delayed(t, par_chld_hndl, parent);
+        h = nb_tr_timed_handle[REQ]->begin_tx_delayed(t, par_chld_hndl, parent);
         h.record_attribute("trans", trans);
         nbtx_req_handle_map[id] = h;
     } else if(phase == tlm::END_REQ) {
@@ -607,7 +609,7 @@ void tlm2_lwtr<TYPES>::record_nb_tx(typename TYPES::tlm_payload_type& trans, con
             h.end_tx_delayed(t);
             nbtx_last_req_handle_map[id] = h;
         }
-        h = nb_trTimedHandle[RESP]->begin_tx_delayed(t, par_chld_hndl, parent);
+        h = nb_tr_timed_handle[RESP]->begin_tx_delayed(t, par_chld_hndl, parent);
         h.record_attribute("trans", trans);
         nbtx_resp_handle_map[id] = h;
         it = nbtx_last_req_handle_map.find(id);
@@ -638,7 +640,7 @@ void tlm2_lwtr<TYPES>::record_nb_tx(typename TYPES::tlm_payload_type& trans, con
 template <typename TYPES> bool tlm2_lwtr<TYPES>::get_direct_mem_ptr(typename TYPES::tlm_payload_type& trans, tlm::tlm_dmi& dmi_data) {
     if(!(m_db && enableDmiTracing.get_value()))
         return fw_port->get_direct_mem_ptr(trans, dmi_data);
-    tx_handle h = dmi_trGetHandle->begin_tx();
+    tx_handle h = dmi_tr_get_handle->begin_tx();
     bool status = fw_port->get_direct_mem_ptr(trans, dmi_data);
     h.record_attribute("trans", trans);
     h.record_attribute("dmi_data", dmi_data);
@@ -656,9 +658,9 @@ template <typename TYPES> void tlm2_lwtr<TYPES>::invalidate_direct_mem_ptr(sc_dt
         bw_port->invalidate_direct_mem_ptr(start_addr, end_addr);
         return;
     }
-    tx_handle h = dmi_trInvalidateHandle->begin_tx(start_addr);
+    tx_handle h = dmi_tr_invalidate_handle->begin_tx(start_addr);
     bw_port->invalidate_direct_mem_ptr(start_addr, end_addr);
-    dmi_trInvalidateHandle->end_tx(h, end_addr);
+    dmi_tr_invalidate_handle->end_tx(h, end_addr);
     return;
 }
 /*! \brief The debug transportfunction

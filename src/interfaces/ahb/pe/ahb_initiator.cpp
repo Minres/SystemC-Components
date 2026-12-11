@@ -23,11 +23,6 @@ using namespace sc_core;
 using namespace ahb;
 using namespace ahb::pe;
 
-namespace {
-uint8_t log2n(uint8_t siz) { return ((siz > 1) ? 1 + log2n(siz >> 1) : 0); }
-
-} // anonymous namespace
-
 ahb_initiator_b::ahb_initiator_b(sc_core::sc_module_name nm,
                                  sc_core::sc_port_b<tlm::tlm_fw_transport_if<tlm::tlm_base_protocol_types>>& port, size_t transfer_width,
                                  bool coherent)
@@ -98,8 +93,6 @@ void ahb_initiator_b::transport(payload_type& trans, bool blocking) {
         auto burst_length = 0U;
         switch(ext->get_burst()) {
         case ahb::burst_e::SINGLE:
-            burst_length = 1;
-            break;
         case ahb::burst_e::INCR:
             burst_length = 1;
             break;

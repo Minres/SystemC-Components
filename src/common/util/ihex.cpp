@@ -75,6 +75,7 @@ static void write_record(std::ostream& os, uint8_t len, uint16_t addr, uint8_t t
 
 } // namespace
 
+// NOLINTNEXTLINE(performance-unnecessary-value-param) -- Preserve the exported by-value interface.
 bool parse(std::istream& is, std::function<bool(uint64_t, uint64_t, const uint8_t*)> cb) {
     char c;
     uint8_t i;
@@ -94,7 +95,8 @@ bool parse(std::istream& is, std::function<bool(uint64_t, uint64_t, const uint8_
         if(c == '\0')
             return true;
         if(state) {
-            if((i = hex2dec(c)) == INVALID_HEX_CHAR)
+            i = hex2dec(c);
+            if(i == INVALID_HEX_CHAR)
                 return false;
             if(state <= CHECKSUM_1_STATE) {
                 if(save_high_nibble)
@@ -206,7 +208,7 @@ void dump(std::ostream& os, nonstd::span<uint8_t> const& bytes, uint32_t base_ad
             write_record(os, 2, 0x0000, 0x04, ext);
         }
 
-        uint16_t low = static_cast<uint16_t>(addr & 0xFFFF);
+        auto low = static_cast<uint16_t>(addr & 0xFFFF);
 
         // Don't cross a 64KiB boundary inside a data record
         size_t max_before_boundary = 0x10000u - low;

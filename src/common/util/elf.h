@@ -1,5 +1,5 @@
-#ifndef UTIL_ELF_IO_H_
-#define UTIL_ELF_IO_H_
+#ifndef UTIL_ELF_IO_H
+#define UTIL_ELF_IO_H
 #include <cstdint>
 #include <elfio/elf_types.hpp>
 #include <functional>

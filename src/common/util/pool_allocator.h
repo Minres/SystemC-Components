@@ -14,14 +14,15 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_POOL_ALLOCATOR_H_
-#define _UTIL_POOL_ALLOCATOR_H_
+#ifndef UTIL_POOL_ALLOCATOR_H
+#define UTIL_POOL_ALLOCATOR_H
 
 #include "ities.h"
 #include <array>
 #include <cstring>
 #include <deque>
 #include <unordered_map>
+#include <util/attributes.h>
 #include <vector>
 #ifdef HAVE_GETENV
 #include <cstdlib>
@@ -109,29 +110,29 @@ private:
 
 template <typename T> class stl_pool_allocator {
 public:
-    typedef T value_type;
-    typedef value_type* pointer;
-    typedef const value_type* const_pointer;
-    typedef value_type& reference;
-    typedef const value_type& const_reference;
-    typedef std::size_t size_type;
-    typedef std::ptrdiff_t difference_type;
+    using value_type = T;
+    using pointer = value_type*;
+    using const_pointer = const value_type*;
+    using reference = value_type&;
+    using const_reference = const value_type&;
+    using size_type = std::size_t;
+    using difference_type = std::ptrdiff_t;
     //    convert an allocator<T> to allocator<U> e.g. for std::map from A to _Node<A>
-    template <typename U> struct rebind { typedef stl_pool_allocator<U> other; };
+    template <typename U> struct rebind { using other = stl_pool_allocator<U>; };
 
     stl_pool_allocator() = default;
 
-    stl_pool_allocator(stl_pool_allocator const&) noexcept {}
+    stl_pool_allocator(stl_pool_allocator const&) noexcept = default;
 
     template <typename T2> stl_pool_allocator(stl_pool_allocator<T2> const&) noexcept {}
 
-    ~stl_pool_allocator() NOEXCEPT {}
+    ~stl_pool_allocator() NOEXCEPT = default;
 
     //    address
     pointer address(reference r) { return std::addressof(r); }
     const_pointer address(const_reference r) { return std::addressof(r); }
 
-    pointer allocate(size_type n, const void* = 0) {
+    pointer allocate(size_type n, const void* = nullptr) {
         if(n > std::numeric_limits<std::size_t>::max() / sizeof(value_type))
             throw std::bad_array_new_length();
         switch(util::ilog2(n)) {
@@ -162,7 +163,8 @@ public:
         case 12:
             return static_cast<value_type*>(util::pool_allocator<sizeof(value_type) * 4096, 256>::get().allocate());
         default:
-            if(auto p = static_cast<value_type*>(std::malloc(n * sizeof(value_type))))
+            if(auto p = static_cast<value_type*>(
+                   std::malloc(n * sizeof(value_type)))) // NOLINT(cppcoreguidelines-no-malloc) -- Raw storage is the allocator interface.
                 return p;
             throw std::bad_alloc();
         }
@@ -197,14 +199,14 @@ public:
         case 12:
             return util::pool_allocator<sizeof(value_type) * 4096>::get().free(p);
         default:
-            std::free(p);
+            std::free(p); // NOLINT(cppcoreguidelines-no-malloc) -- Raw storage is the allocator interface.
         }
     }
 
-    size_type max_size() const noexcept { return std::numeric_limits<size_type>::max() / sizeof(T); }
+    SCC_NODISCARD size_type max_size() const noexcept { return std::numeric_limits<size_type>::max() / sizeof(T); }
 
     bool operator==(stl_pool_allocator const&) { return true; }
-    bool operator!=(stl_pool_allocator const& oAllocator) { return !operator==(oAllocator); }
+    bool operator!=(stl_pool_allocator const& o_allocator) { return !operator==(o_allocator); }
 };
 
 template <size_t ELEM_SIZE, unsigned CHUNK_SIZE> pool_allocator<ELEM_SIZE, CHUNK_SIZE>& pool_allocator<ELEM_SIZE, CHUNK_SIZE>::get() {
@@ -279,4 +281,4 @@ template <size_t ELEM_SIZE, unsigned CHUNK_SIZE> inline size_t pool_allocator<EL
 }
 } // namespace util
 /** @} */
-#endif /* _UTIL_POOL_ALLOCATOR_H_ */
+#endif /* UTIL_POOL_ALLOCATOR_H */

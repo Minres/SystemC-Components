@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_CONFIGURABLE_TRACER_H_
-#define _SCC_CONFIGURABLE_TRACER_H_
+#ifndef SCC_CONFIGURABLE_TRACER_H
+#define SCC_CONFIGURABLE_TRACER_H
 
 #include "tracer.h"
 /** \ingroup scc-sysc
@@ -105,7 +105,7 @@ public:
     /**
      * destructor
      */
-    ~configurable_tracer();
+    ~configurable_tracer() override;
     /**
      * adds default trace control attribute of name 'enableTracing' to each sc_module in a design hierarchy
      */
@@ -139,4 +139,4 @@ protected:
 
 } /* namespace scc */
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_CONFIGURABLE_TRACER_H_ */
+#endif    /* SCC_CONFIGURABLE_TRACER_H */

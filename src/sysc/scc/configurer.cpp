@@ -50,8 +50,8 @@ template <typename T> struct optional {
 
 namespace YAML {
 template <typename T> struct as_if<T, optional<T>> {
-    explicit as_if(const YAML::Node& node_)
-    : node(node_) {}
+    explicit as_if(const YAML::Node& node)
+    : node(node) {}
     const YAML::Node& node;
     const optional<T> operator()() const {
         optional<T> val;
@@ -64,8 +64,8 @@ template <typename T> struct as_if<T, optional<T>> {
 
 // There is already a std::string partial specialisation, so we need a full specialisation here
 template <> struct as_if<std::string, optional<std::string>> {
-    explicit as_if(const YAML::Node& node_)
-    : node(node_) {}
+    explicit as_if(const YAML::Node& node)
+    : node(node) {}
     const YAML::Node& node;
     const optional<std::string> operator()() const {
         optional<std::string> val;
@@ -234,7 +234,7 @@ struct json_config_reader : public config_reader {
 
     inline void configure_cci() { configure_cci_hierarchical(document, ""); }
 
-    void configure_cci_hierarchical(Value const& value, std::string prefix) {
+    void configure_cci_hierarchical(Value const& value, std::string const& prefix) {
         if(value.IsObject()) {
             auto o = value.GetObject();
             for(auto itr = o.MemberBegin(); itr != o.MemberEnd(); ++itr) {
@@ -533,7 +533,7 @@ inline bool create_cci_param(sc_core::sc_attr_base* base_attr, const std::string
                                     attr->value = result;
                             }),
                             par);
-        par->register_post_write_callback(params.back().first);
+        par->register_post_write_callback(params.back().first, cci::cci_untyped_tag{});
         attr->value = par->get_value(); // if we have a preset
         return true;
     }
@@ -547,11 +547,12 @@ inline bool create_cci_param<char*>(sc_core::sc_attr_base* base_attr, const std:
         auto par = new cci::cci_param_typed<std::string>(hier_name, attr->value, broker, "", cci::CCI_ABSOLUTE_NAME);
         params.emplace_back(cci::cci_param_post_write_callback_untyped([attr](const cci::cci_param_write_event<>& ev) {
                                 if(attr->value)
-                                    free(attr->value);
+                                    free(attr->value); // NOLINT(cppcoreguidelines-no-malloc) -- sc_attribute<char*> stores strdup-owned
+                                                       // memory.
                                 attr->value = strdup(ev.new_value.get<std::string>().c_str());
                             }),
                             par);
-        par->register_post_write_callback(params.back().first);
+        par->register_post_write_callback(params.back().first, cci::cci_untyped_tag{});
         attr->value = strdup(par->get_value().c_str()); // if we have a preset
         return true;
     }
@@ -575,7 +576,7 @@ template <> inline bool update_cci_param<char*>(cci::cci_param_untyped_handle& p
 }
 
 inline bool mirror_sc_attribute(configurer::broker_t& broker, configurer::cci_param_cln& params, cci::cci_originator& cci_originator,
-                                std::string hier_name, sc_core::sc_attr_base* base_attr, bool update = false) {
+                                std::string const& hier_name, sc_core::sc_attr_base* base_attr, bool update = false) {
     auto param_handle = broker.get_param_handle(hier_name);
     if(!param_handle.is_valid()) {
         if(create_cci_param<int>(base_attr, hier_name, params, broker, cci_originator))
@@ -681,7 +682,7 @@ configurer::configurer(const std::string& filename, unsigned config_phases, sc_c
         read_input_file(filename);
 }
 
-configurer::~configurer() {}
+configurer::~configurer() = default;
 
 void configurer::read_input_file(const std::string& filename) {
     root->add_to_includes(util::dir_name(filename));
@@ -743,7 +744,7 @@ inline std::string hier_name_as_regex(std::string const& parname) {
         return "";
 }
 
-void configurer::set_value(const std::string& hier_name, cci::cci_value value) {
+void configurer::set_value(const std::string& hier_name, cci::cci_value const& value) {
     auto regex_str = hier_name_as_regex(hier_name);
     if(regex_str.length()) {
         auto rr = std::regex(regex_str);
@@ -764,12 +765,12 @@ void configurer::set_value(const std::string& hier_name, cci::cci_value value) {
 void configurer::set_value_from_str(const std::string& hier_name, const std::string& value) {
     auto sign = 1;
     std::string int_str = value;
-    if(value[0] == '-') {
+    if(!value.empty() && value[0] == '-') {
         sign = -1;
         int_str = value.substr(1);
     }
     int int_base = 10;
-    if(int_str[0] == '0') {
+    if(int_str.size() > 1 && int_str[0] == '0') {
         if(int_str[1] == 'x' || int_str[1] == 'X') {
             int_base = 16;
             int_str = int_str.substr(2);
@@ -782,10 +783,12 @@ void configurer::set_value_from_str(const std::string& hier_name, const std::str
     char* end_str;
     errno = 0;
     auto ull = std::strtoull(int_str.c_str(), &end_str, int_base);
-    if(!errno && (end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
+    if(!errno && end_str != int_str.c_str() && (end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
         if(sign < 0) {
-            if(ull <= static_cast<unsigned long long>(std::numeric_limits<int64_t>::max())) {
-                int64_t ll = sign * ull;
+            if(ull <= static_cast<unsigned long long>(std::numeric_limits<int64_t>::max()) + 1ULL) {
+                int64_t ll = ull == static_cast<unsigned long long>(std::numeric_limits<int64_t>::max()) + 1ULL
+                                 ? std::numeric_limits<int64_t>::min()
+                                 : -static_cast<int64_t>(ull);
                 if(ll >= std::numeric_limits<int>::min()) {
                     set_value(hier_name, static_cast<int>(ll));
                     return;
@@ -827,13 +830,14 @@ void configurer::set_value_from_str(const std::string& hier_name, const std::str
         }
     }
     errno = 0;
-    auto f = std::strtof(int_str.c_str(), &end_str);
-    if(!errno && (end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
+    auto f = std::strtof(value.c_str(), &end_str);
+    if(!errno && end_str != value.c_str() && (end_str - value.c_str()) == static_cast<long>(value.length())) {
         set_value(hier_name, f);
         return;
     }
-    auto d = std::strtod(int_str.c_str(), &end_str);
-    if(!errno && (end_str - int_str.c_str()) == static_cast<long>(int_str.length())) {
+    errno = 0;
+    auto d = std::strtod(value.c_str(), &end_str);
+    if(!errno && end_str != value.c_str() && (end_str - value.c_str()) == static_cast<long>(value.length())) {
         set_value(hier_name, d);
         return;
     }

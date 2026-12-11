@@ -19,6 +19,7 @@
 #include <deque>
 #include <functional>
 #include <sysc/communication/sc_prim_channel.h>
+#include <utility>
 
 /** \ingroup scc-sysc
  *  @{
@@ -43,7 +44,7 @@ public:
     fifo_w_cb(const char* name)
     : sc_core::sc_prim_channel(name) {}
 
-    virtual ~fifo_w_cb(){};
+    ~fifo_w_cb() override = default;
 
     void push_back(T& t) {
         in_queue.push_back(t);
@@ -82,8 +83,8 @@ public:
     size_t avail() const { return out_queue.size(); }
     bool empty() const { return out_queue.empty(); }
 
-    void set_avail_cb(std::function<void(void)> f) { avail_cb = f; }
-    void set_empty_cb(std::function<void(void)> f) { empty_cb = f; }
+    void set_avail_cb(std::function<void(void)> f) { avail_cb = std::move(f); }
+    void set_empty_cb(std::function<void(void)> f) { empty_cb = std::move(f); }
 
     inline sc_core::sc_event const& data_written_event() const { return data_written_evt; }
 
@@ -92,7 +93,7 @@ public:
 
 protected:
     // the update method (does nothing by default)
-    virtual void update() {
+    void update() override {
         written = 0;
         available = out_queue.size();
         if(in_queue.empty())

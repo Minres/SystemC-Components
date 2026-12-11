@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_IO_REDIRECTOR_H_
-#define _UTIL_IO_REDIRECTOR_H_
+#ifndef UTIL_IO_REDIRECTOR_H
+#define UTIL_IO_REDIRECTOR_H
 
 #include <fcntl.h>
 #include <mutex>
@@ -49,7 +49,7 @@ public:
     }
 
 private:
-    enum PIPES { READ, WRITE };
+    enum pipes { READ, WRITE };
 
     IoRedirector();
 
@@ -59,12 +59,12 @@ private:
     void close_fd(int& fd);
 
     int m_pipe[2]{};
-    int m_oldStdOut;
-    int m_oldStdErr;
-    bool m_capturing;
+    int m_old_std_out{0};
+    int m_old_std_err{0};
+    bool m_capturing{false};
     std::mutex m_mutex;
     std::string m_captured;
 };
 } // namespace util
 /** @} */
-#endif /* _UTIL_IO_REDIRECTOR_H_ */
+#endif /* UTIL_IO_REDIRECTOR_H */

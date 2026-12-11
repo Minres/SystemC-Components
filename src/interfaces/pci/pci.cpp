@@ -31,12 +31,12 @@ using std::string;
 
 namespace {
 
-template <typename... Args> [[noreturn]] void pci_error(const char* format, const Args&... args) {
+template <typename... ARGS> [[noreturn]] void pci_error(const char* format, const ARGS&... args) {
     SCCFATAL("PCI") << fmt::sprintf(format, args...);
     std::abort();
 }
 
-template <typename... Args> void pci_error_on(bool condition, const char* format, const Args&... args) {
+template <typename... ARGS> void pci_error_on(bool condition, const char* format, const ARGS&... args) {
     if(condition)
         pci_error(format, args...);
 }
@@ -205,10 +205,11 @@ void pci_target::pci_bar_unmap(int barno) {
 }
 
 void* pci_target::pci_dma_ptr(pci_access rw, uint64_t addr, uint64_t size) {
-    void* ptr = nullptr;
-    for(auto& socket : m_sockets)
-        if((ptr = (*socket)->pci_dma_ptr(rw, addr, size)))
+    for(auto& socket : m_sockets) {
+        void* ptr = (*socket)->pci_dma_ptr(rw, addr, size);
+        if(ptr != nullptr)
             return ptr;
+    }
     return nullptr;
 }
 

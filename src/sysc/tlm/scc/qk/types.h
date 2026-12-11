@@ -1,5 +1,5 @@
-#ifndef __SCC_TLM_QK_TYPES_H__
-#define __SCC_TLM_QK_TYPES_H__
+#ifndef SCC_TLM_QK_TYPES_H
+#define SCC_TLM_QK_TYPES_H
 
 #include <future>
 #include <rigtorp/SPSCQueue.h>
@@ -63,4 +63,4 @@ struct thread_comms_channel {
 } // namespace qk
 } // namespace scc
 } // namespace tlm
-#endif // __SCC_TLM_QK_TYPES_H__
+#endif // SCC_TLM_QK_TYPES_H

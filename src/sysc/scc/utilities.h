@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_UTILITIES_H_
-#define _SYSC_UTILITIES_H_
+#ifndef SYSC_UTILITIES_H
+#define SYSC_UTILITIES_H
 
 #include <array>
 #include <cctype>
@@ -23,6 +23,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <util/attributes.h>
 
 #if defined(__GNUG__)
 // pragmas to disable the deprecated warnings for SystemC headers
@@ -43,11 +44,18 @@
 /**@{*/
 //! @brief SCC SystemC utilities
 namespace scc {
-template <typename T, typename... Args> std::unique_ptr<T> make_unique(Args&&... args) {
+/** Scale an integral cycle count without rounding simulator ticks. */
+inline sc_core::sc_time cycles_to_time(sc_core::sc_time const& period, sc_core::sc_time::value_type cycles) {
+    if(cycles && period.value() > std::numeric_limits<sc_core::sc_time::value_type>::max() / cycles)
+        throw std::overflow_error("cycle time exceeds the SystemC tick range");
+    return sc_core::sc_time::from_value(period.value() * cycles);
+}
+
+template <typename T, typename... ARGS> std::unique_ptr<T> make_unique(ARGS&&... args) {
 #if __cplusplus < 201402L
-    return std::unique_ptr<T>(new T(std::forward<Args>(args)...));
+    return std::unique_ptr<T>(new T(std::forward<ARGS>(args)...));
 #else
-    return std::make_unique<T>(std::forward<Args>(args)...);
+    return std::make_unique<T>(std::forward<ARGS>(args)...);
 #endif
 }
 } // namespace scc
@@ -57,8 +65,8 @@ template <typename T, typename... Args> std::unique_ptr<T> make_unique(Args&&...
 #define NAMEDC(X, T, I, ...) X(T::create<I>(#X, ##__VA_ARGS__))
 //! macros to simplify declaration of members to trace
 #define TRACE_VAR(F, X) sc_core::sc_trace(F, X, std::string(this->name()) + "." #X)
-#define TRACE_ARR(F, X, I) sc_core::sc_trace(F, X[I], (std::string(this->name()) + "." #X "(" + std::to_string(I) + ")").c_str());
-#define TRACE_SIG(F, X) sc_core::sc_trace(F, X, X.name())
+#define TRACE_ARR(F, X, I) sc_core::sc_trace((F), (X)[(I)], (std::string(this->name()) + "." #X "(" + std::to_string(I) + ")").c_str());
+#define TRACE_SIG(F, X) sc_core::sc_trace((F), (X), (X).name())
 
 namespace sc_core {
 // needed to be able to use sc_time as signal value
@@ -105,7 +113,7 @@ template <> void sc_trace(sc_trace_file* tf, const sc_inout<sc_time>& value, con
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_sec(long double val) { return sc_core::sc_time(val, sc_core::SC_SEC); }
+inline sc_core::sc_time operator""_sec(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_SEC); }
 /**
  * UDL for second
  *
@@ -119,7 +127,7 @@ inline sc_core::sc_time operator""_sec(unsigned long long val) { return sc_core:
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_ms(long double val) { return sc_core::sc_time(val, sc_core::SC_MS); }
+inline sc_core::sc_time operator""_ms(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_MS); }
 /**
  * UDL for millisecond
  *
@@ -133,7 +141,7 @@ inline sc_core::sc_time operator""_ms(unsigned long long val) { return sc_core::
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_us(long double val) { return sc_core::sc_time(val, sc_core::SC_US); }
+inline sc_core::sc_time operator""_us(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_US); }
 /**
  * UDL for microsecond
  *
@@ -147,7 +155,7 @@ inline sc_core::sc_time operator""_us(unsigned long long val) { return sc_core::
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_ns(long double val) { return sc_core::sc_time(val, sc_core::SC_NS); }
+inline sc_core::sc_time operator""_ns(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_NS); }
 /**
  * UDL for nanosecond
  *
@@ -161,7 +169,7 @@ inline sc_core::sc_time operator""_ns(unsigned long long val) { return sc_core::
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_ps(long double val) { return sc_core::sc_time(val, sc_core::SC_PS); }
+inline sc_core::sc_time operator""_ps(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_PS); }
 /**
  * UDL for picosecond
  *
@@ -175,7 +183,7 @@ inline sc_core::sc_time operator""_ps(unsigned long long val) { return sc_core::
  * @param val
  * @return
  */
-inline sc_core::sc_time operator""_fs(long double val) { return sc_core::sc_time(val, sc_core::SC_FS); }
+inline sc_core::sc_time operator""_fs(long double val) { return sc_core::sc_time(static_cast<double>(val), sc_core::SC_FS); }
 /**
  * UDL for femtosecond
  *
@@ -228,7 +236,7 @@ inline bool icompare(std::string const& a, std::string const& b) {
  * @param unit the unit string
  * @return the parsed sc_core::sc_time value
  */
-inline sc_core::sc_time parse_from_string(std::string value, std::string unit) noexcept {
+inline sc_core::sc_time parse_from_string(std::string const& value, std::string const& unit) noexcept {
     std::string::size_type offs{0};
     double t_val = std::stod(value, &offs);
     if(offs > 0) {
@@ -253,7 +261,7 @@ inline sc_core::sc_time parse_from_string(std::string value, std::string unit) n
  * @param value the string to parse
  * @return the parsed sc_core::sc_time value
  */
-inline sc_core::sc_time parse_from_string(std::string value) noexcept {
+inline sc_core::sc_time parse_from_string(std::string const& value) noexcept {
     std::string::size_type offs{0};
     double t_val = std::stod(value, &offs);
     if(offs > 0) {
@@ -276,7 +284,7 @@ inline sc_core::sc_time parse_from_string(std::string value) noexcept {
 
 inline sc_core::sc_time time_to_next_posedge(sc_core::sc_clock const* clk, sc_core::sc_time const& offset = sc_core::SC_ZERO_TIME) {
     if(clk) {
-        auto period = clk->period();
+        const auto& period = clk->period();
         auto clk_run_time = (sc_core::sc_time_stamp() + offset) - clk->start_time();
         auto clk_period_point = clk_run_time % period;
         if(clk->posedge_first())
@@ -373,21 +381,21 @@ inline auto get_hierarchy_scope(sc_core::sc_object* obj) {
         opt.dont_initialize();                                                                                                             \
         opt.spawn_method();                                                                                                                \
         ::sc_core::sc_process_handle handle = ::sc_core::sc_spawn(func, name, &opt);                                                       \
-        this->sensitive << handle;                                                                                                         \
-        this->sensitive_pos << handle;                                                                                                     \
-        this->sensitive_neg << handle;                                                                                                     \
+        this->sensitive << (handle);                                                                                                       \
+        this->sensitive_pos << (handle);                                                                                                   \
+        this->sensitive_neg << (handle);                                                                                                   \
     }
 
 #define declare_thread_process_cl(handle, name, host_tag, func)                                                                            \
     {                                                                                                                                      \
         ::sc_core::sc_spawn_options opt;                                                                                                   \
         ::sc_core::sc_process_handle handle = ::sc_core::sc_spawn(func, name, &opt);                                                       \
-        this->sensitive << handle;                                                                                                         \
-        this->sensitive_pos << handle;                                                                                                     \
+        this->sensitive << (handle);                                                                                                       \
+        this->sensitive_pos << (handle);                                                                                                   \
     }
 
 #define SC_METHOD_CL(name, func) declare_method_process_cl(name##_handle, #name, SC_CURRENT_USER_MODULE, func)
 
 #define SC_THREAD_CL(name, func) declare_thread_process_cl(name##_handle, #name, SC_CURRENT_USER_MODULE, func)
 
-#endif /* _SYSC_UTILITIES_H_ */
+#endif /* SYSC_UTILITIES_H */

@@ -7,12 +7,13 @@
  *      Author: eyck
  */
 
-#ifndef _UTIL_LZ4_STREAMBUF_H_
-#define _UTIL_LZ4_STREAMBUF_H_
+#ifndef UTIL_LZ4_STREAMBUF_H
+#define UTIL_LZ4_STREAMBUF_H
 
 #include <cassert>
 #include <istream>
 #include <lz4frame.h>
+#include <memory>
 #include <ostream>
 #include <streambuf>
 #include <vector>
@@ -22,7 +23,7 @@ class lz4c_steambuf : public std::streambuf {
 public:
     lz4c_steambuf(std::ostream& sink, size_t buf_size);
 
-    ~lz4c_steambuf();
+    ~lz4c_steambuf() override;
 
     void close();
 
@@ -41,7 +42,10 @@ private:
     std::ostream& sink;
     std::vector<char> src_buf;
     std::vector<char> dest_buf;
-    LZ4F_compressionContext_t ctx{nullptr};
+    struct context_deleter {
+        void operator()(LZ4F_cctx* context) const noexcept { LZ4F_freeCompressionContext(context); }
+    };
+    std::unique_ptr<LZ4F_cctx, context_deleter> ctx;
     bool closed{false};
 };
 
@@ -49,7 +53,7 @@ class lz4d_streambuf : public std::streambuf {
 public:
     lz4d_streambuf(std::istream& source, size_t buf_size);
 
-    ~lz4d_streambuf();
+    ~lz4d_streambuf() override;
 
     int_type underflow() override;
 
@@ -69,4 +73,4 @@ private:
 
 } // namespace util
 
-#endif /* _UTIL_LZ4_STREAMBUF_H_ */
+#endif /* UTIL_LZ4_STREAMBUF_H */

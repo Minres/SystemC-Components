@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _BUS_AHB_PE_INITIATOR_H_
-#define _BUS_AHB_PE_INITIATOR_H_
+#ifndef BUS_AHB_PE_INITIATOR_H
+#define BUS_AHB_PE_INITIATOR_H
 
 #include <ahb/ahb_tlm.h>
 #include <scc/ordered_semaphore.h>
@@ -59,7 +59,7 @@ public:
     ahb_initiator_b(sc_core::sc_module_name nm, sc_core::sc_port_b<tlm::tlm_fw_transport_if<tlm::tlm_base_protocol_types>>& port,
                     size_t transfer_width, bool coherent);
 
-    virtual ~ahb_initiator_b();
+    ~ahb_initiator_b() override;
 
     ahb_initiator_b() = delete;
 
@@ -116,9 +116,6 @@ private:
     void end_of_elaboration() override { clk_if = dynamic_cast<sc_core::sc_clock*>(clk_i.get_interface()); }
 
     tlm::tlm_phase send(payload_type& trans, ahb_initiator_b::tx_state* txs, tlm::tlm_phase phase);
-
-    unsigned m_clock_counter{0};
-    unsigned m_prev_clk_cnt{0};
 };
 
 /**
@@ -161,4 +158,4 @@ private:
 } /* namespace pe */
 } /* namespace ahb */
 
-#endif /* _BUS_AHB_PE_INITIATOR_H_ */
+#endif /* BUS_AHB_PE_INITIATOR_H */

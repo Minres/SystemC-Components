@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *******************************************************************************/
-#ifndef _SCC_TRACE_VCD_TRACE_HH_
-#define _SCC_TRACE_VCD_TRACE_HH_
+#ifndef SCC_TRACE_VCD_TRACE_HH
+#define SCC_TRACE_VCD_TRACE_HH
 
 #include "types.hh"
+#include <utility>
 #ifndef FWRITE
 #include <cstdio>
 #define FWRITE(BUF, SZ, LEN, FP) std::fwrite(BUF, SZ, LEN, FP)
@@ -46,7 +47,7 @@ inline void vcdEmitValueChange64(FPTR os, std::string const& handle, unsigned bi
     FWRITE(buf.c_str(), 1, buf.size(), os);
 }
 
-template <typename T> inline void vcdEmitValueChangeReal(FPTR os, std::string const& handle, unsigned bits, T val) {
+template <typename T> inline void vcdEmitValueChangeReal(FPTR os, std::string const& handle, unsigned bits, T const& val) {
     auto buf = fmt::format("r{:.16g} {}\n", static_cast<double>(val), handle);
     FWRITE(buf.c_str(), 1, buf.size(), os);
 }
@@ -121,8 +122,8 @@ private:
 };
 
 struct vcd_trace {
-    vcd_trace(std::string const& nm, trace_type t, unsigned bits)
-    : name{nm}
+    vcd_trace(std::string nm, trace_type t, unsigned bits)
+    : name{std::move(nm)}
     , bits{bits}
     , type{t} {}
 
@@ -132,7 +133,7 @@ struct vcd_trace {
 
     virtual uintptr_t get_hash() = 0;
 
-    virtual ~vcd_trace() {};
+    virtual ~vcd_trace() = default;
 
     const std::string name;
     std::string trc_hndl{};
@@ -152,10 +153,10 @@ inline unsigned get_bits(const char** literals) {
 }
 
 struct vcd_trace_enum : public vcd_trace {
-    vcd_trace_enum(const unsigned int& object_, const std::string& name, const char** literals)
+    vcd_trace_enum(const unsigned int& object, const std::string& name, const char** literals)
     : vcd_trace(name, trace::WIRE, get_bits(literals))
-    , old_val(object_)
-    , act_val(object_)
+    , old_val(object)
+    , act_val(object)
     , literals{literals} {}
 
     uintptr_t get_hash() override { return reinterpret_cast<uintptr_t>(&act_val); }
@@ -172,10 +173,10 @@ struct vcd_trace_enum : public vcd_trace {
 };
 
 template <typename T, typename OT = T> struct vcd_trace_t : public vcd_trace {
-    vcd_trace_t(const T& object_, const std::string& name)
-    : vcd_trace(name, trace::traits<T>::get_type(), trace::traits<T>::get_bits(object_))
-    , old_val(object_)
-    , act_val(object_) {}
+    vcd_trace_t(const T& object, const std::string& name)
+    : vcd_trace(name, trace::traits<T>::get_type(), trace::traits<T>::get_bits(object))
+    , old_val(object)
+    , act_val(object) {}
 
     uintptr_t get_hash() override { return reinterpret_cast<uintptr_t>(&act_val); }
 
@@ -211,7 +212,7 @@ template <> void vcd_trace_t<sc_dt::sc_int_base, sc_dt::sc_int_base>::record(FPT
     static std::vector<char> rawdata(get_buffer_size(old_val.length()));
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex) {
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     }
     vcdEmitValueChange(os, trc_hndl, bits, &rawdata[0]);
 }
@@ -219,7 +220,7 @@ template <> void vcd_trace_t<sc_dt::sc_uint_base, sc_dt::sc_uint_base>::record(F
     static std::vector<char> rawdata(get_buffer_size(old_val.length()));
     char* rawdata_ptr = &rawdata[0];
     for(int bitindex = old_val.length() - 1; bitindex >= 0; --bitindex) {
-        *rawdata_ptr++ = '0' + old_val[bitindex].value();
+        *rawdata_ptr++ = (old_val[bitindex].value() ? '1' : '0');
     }
     vcdEmitValueChange(os, trc_hndl, bits, &rawdata[0]);
 }
@@ -228,9 +229,9 @@ template <> void vcd_trace_t<sc_dt::sc_signed, sc_dt::sc_signed>::record(FPTR os
     char* rawdata_ptr = &rawdata[0];
     bool is_started = false;
     int bitindex = old_val.length() - 1;
-    *rawdata_ptr++ = '0' + old_val[bitindex--].value();
+    *rawdata_ptr++ = (old_val[bitindex--].value() ? '1' : '0');
     for(; bitindex >= 0; --bitindex) {
-        auto c = '0' + old_val[bitindex].value();
+        char c = old_val[bitindex].value() ? '1' : '0';
         if(is_started)
             *rawdata_ptr++ = c;
         else if(c == '1' || *(rawdata_ptr - 1) != c) {
@@ -245,9 +246,9 @@ template <> void vcd_trace_t<sc_dt::sc_unsigned, sc_dt::sc_unsigned>::record(FPT
     char* rawdata_ptr = &rawdata[0];
     bool is_started = false;
     int bitindex = old_val.length() - 1;
-    *rawdata_ptr++ = '0' + old_val[bitindex--].value();
+    *rawdata_ptr++ = (old_val[bitindex--].value() ? '1' : '0');
     for(; bitindex >= 0; --bitindex) {
-        char c = '0' + old_val[bitindex].value();
+        char c = (old_val[bitindex].value() ? '1' : '0');
         if(is_started)
             *rawdata_ptr++ = c;
         else if(c == '1' || *(rawdata_ptr - 1) != c) {
@@ -286,4 +287,4 @@ template <> void vcd_trace_t<sc_dt::sc_lv_base, sc_dt::sc_lv_base>::record(FPTR 
 } // namespace
 } // namespace trace
 } // namespace scc
-#endif //_SCC_TRACE_VCD_TRACE_HH_
+#endif // SCC_TRACE_VCD_TRACE_HH

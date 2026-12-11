@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SCC_MT19937_RNG_H_
-#define _SCC_MT19937_RNG_H_
+#ifndef SCC_MT19937_RNG_H
+#define SCC_MT19937_RNG_H
 
 #include <assert.h>
 #include <iostream>
@@ -107,4 +107,4 @@ private:
 
 } // namespace scc
 /** @} */ // end of scc-sysc
-#endif    /* _SCC_MT19937_RNG_H_ */
+#endif    /* SCC_MT19937_RNG_H */

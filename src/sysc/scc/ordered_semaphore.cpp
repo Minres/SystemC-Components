@@ -18,7 +18,10 @@
 #include "report.h"
 #include "sysc/communication/sc_communication_ids.h"
 #include "sysc/kernel/sc_wait.h"
+#include <limits>
 #include <util/strprintf.h>
+
+#include <memory>
 
 namespace scc {
 
@@ -32,6 +35,13 @@ using namespace sc_core;
 
 // error reporting
 namespace {
+int checked_semaphore_value(unsigned initial) {
+    if(initial > static_cast<unsigned>(std::numeric_limits<int>::max())) {
+        SC_REPORT_ERROR(sc_core::SC_ID_INVALID_SEMAPHORE_VALUE_, "ordered semaphore capacity exceeds INT_MAX");
+        return 0;
+    }
+    return static_cast<int>(initial);
+}
 auto gen_unique_event_name(const char* modifier) -> std::string {
     auto str = std::string("$$$$kernel_event$$$$_") + "_" + modifier;
     return std::string(sc_core::sc_gen_unique_name(str.c_str(), false));
@@ -40,6 +50,10 @@ auto gen_unique_event_name(const char* modifier) -> std::string {
 
 void ordered_semaphore::set_capacity(unsigned c) {
     if(typeid(*this) == typeid(ordered_semaphore)) {
+        if(c > static_cast<unsigned>(std::numeric_limits<int>::max())) {
+            report_error(sc_core::SC_ID_INVALID_SEMAPHORE_VALUE_);
+            return;
+        }
         auto diff = static_cast<int>(capacity) - static_cast<int>(c);
         capacity = c;
         value -= diff;
@@ -57,32 +71,32 @@ void ordered_semaphore::trace(sc_core::sc_trace_file* tf) const {
 }
 
 void ordered_semaphore::report_error(const char* id, const char* add_msg) const {
-    auto msg = add_msg ? util::strprintf("semaphore '%s'", name()) : util::strprintf("%s: semaphore '%s'", add_msg, name());
+    auto msg = !add_msg ? util::strprintf("semaphore '%s'", name()) : util::strprintf("%s: semaphore '%s'", add_msg, name());
     SC_REPORT_ERROR(id, msg.c_str());
 }
 
 // constructors
-ordered_semaphore::ordered_semaphore(unsigned init_value_)
+ordered_semaphore::ordered_semaphore(unsigned init_value)
 : sc_core::sc_object(sc_core::sc_gen_unique_name("semaphore"))
 , free_evt(gen_unique_event_name("free_event").c_str())
-, value(init_value_)
-, capacity(init_value_) {
+, value(checked_semaphore_value(init_value))
+, capacity(static_cast<unsigned>(value)) {
     if(value < 0) {
         report_error(sc_core::SC_ID_INVALID_SEMAPHORE_VALUE_);
     }
 }
 
-ordered_semaphore::ordered_semaphore(const char* name_, unsigned init_value_, bool value_traceable)
-: sc_object(name_)
+ordered_semaphore::ordered_semaphore(const char* name, unsigned init_value, bool value_traceable)
+: sc_object(name)
 , free_evt(gen_unique_event_name("free_event").c_str())
-, value(init_value_)
-, capacity(init_value_)
+, value(checked_semaphore_value(init_value))
+, capacity(static_cast<unsigned>(value))
 , value_traceable(value_traceable) {
     if(value < 0) {
         report_error(sc_core::SC_ID_INVALID_SEMAPHORE_VALUE_);
     }
     if(value_traceable)
-        value_ref.reset(new scc::sc_ref_variable<int>(std::string(basename()) + "_count", value, true));
+        value_ref = scc::make_unique<scc::sc_ref_variable<int>>(std::string(basename()) + "_count", value, true);
 }
 
 // interface methods

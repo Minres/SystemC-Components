@@ -1,5 +1,5 @@
-#ifndef __SCC_TLM_QK_SC_TIME_SYNCRONIZER_H__
-#define __SCC_TLM_QK_SC_TIME_SYNCRONIZER_H__
+#ifndef SCC_TLM_QK_SC_TIME_SYNCRONIZER_H
+#define SCC_TLM_QK_SC_TIME_SYNCRONIZER_H
 
 #include "global_time_keeper.h"
 #include <scc/peq.h>
@@ -9,17 +9,16 @@ namespace scc {
 namespace qk {
 struct client_deputy {
     ::scc::peq<callback_task> peq;
-    bool blocked;
+    bool blocked{false};
     client_deputy(char const* nm)
-    : peq{nm}
-    , blocked(false) {}
+    : peq{nm} {}
 };
 
 /**
  *the SystemC time keeper, a singleton in the SystemC thread
  */
 struct sc_time_syncronizer : sc_core::sc_stage_callback_if, sc_core::sc_process_host {
-    ~sc_time_syncronizer() = default;
+    ~sc_time_syncronizer() override = default;
     /**
      * @brief the singleton getter
      *
@@ -85,4 +84,4 @@ private:
 } // namespace qk
 } // namespace scc
 } // namespace tlm
-#endif // __SCC_TLM_QK_SC_TIME_SYNCRONIZER_H__
+#endif // SCC_TLM_QK_SC_TIME_SYNCRONIZER_H

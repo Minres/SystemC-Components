@@ -16,6 +16,7 @@
 
 #include "memory_map_collector.h"
 #include <fmt/format.h>
+#include <sstream>
 
 namespace tlm {
 namespace scc {

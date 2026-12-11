@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _UTIL_GZIP_STREAMBUF_H_
-#define _UTIL_GZIP_STREAMBUF_H_
+#ifndef UTIL_GZIP_STREAMBUF_H
+#define UTIL_GZIP_STREAMBUF_H
 
 #include <cctype>
 #include <climits>
@@ -42,22 +42,22 @@ protected:
     int_type underflow() override;
 
 private:
-    gzFile gz_;
-    std::vector<char> buffer_;
+    gzFile gz;
+    std::vector<char> buffer;
 };
 
 class gzip_stream : public std::istream {
 public:
     gzip_stream() = delete;
     explicit gzip_stream(const std::string& path)
-    : std::istream(&buf_)
-    , buf_(path) {
-        rdbuf(&buf_);
+    : std::istream(&buf)
+    , buf(path) {
+        rdbuf(&buf);
     }
 
 private:
-    gzip_streambuf buf_;
+    gzip_streambuf buf;
 };
 
 } // namespace util
-#endif // _UTIL_GZIP_STREAMBUF_H_
+#endif // UTIL_GZIP_STREAMBUF_H

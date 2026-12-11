@@ -25,7 +25,10 @@ using namespace tlm::scc::scv;
 
 struct cxs_ext_record : public tlm_extension_record_if {
 
-    cxs_ext_record() { recordBegin = &recordBeginTx; }
+    // NOLINTNEXTLINE(modernize-use-equals-default) -- Initializes an inherited callback.
+    cxs_ext_record() {
+        recordBegin = &recordBeginTx;
+    } // NOLINT(modernize-use-equals-default) -- Initializes the inherited recording callback.
 
     static void recordBeginTx(SCVNS scv_tr_handle& handle, tlm::tlm_extension_base* e, std::string const& prefix) {
         if(auto ext = dynamic_cast<cxs_packet_extension*>(e)) {
@@ -46,7 +49,10 @@ struct cxs_ext_record : public tlm_extension_record_if {
 
 struct cxs_ext_recording : public tlm_extensions_recording_if<cxs_flit_types> {
 
-    cxs_ext_recording() { recordBegin = &recordBeginTx; }
+    // NOLINTNEXTLINE(modernize-use-equals-default) -- Initializes an inherited callback.
+    cxs_ext_recording() {
+        recordBegin = &recordBeginTx;
+    } // NOLINT(modernize-use-equals-default) -- Initializes the inherited recording callback.
 
     static void recordBeginTx(SCVNS scv_tr_handle& h, cxs_flit_types::tlm_payload_type& trans) {
         tlm_extension_record_registry::get().recordBeginTx(cxs_packet_extension::ID, h, trans.get_extension<cxs_packet_extension>(),
