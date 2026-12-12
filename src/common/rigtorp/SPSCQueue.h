@@ -1,4 +1,5 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// -- Preserve upstream/generated API and style.
 /*
 Copyright (c) 2020 Erik Rigtorp <erik@rigtorp.se>
 
@@ -42,7 +43,8 @@ SOFTWARE.
 
 namespace rigtorp {
 
-template <typename T, typename Allocator = std::allocator<T>> class SPSCQueue { // NOLINT(clang-analyzer-optin.performance.Padding) -- Intentional cache-line isolation of reader/writer state.
+template <typename T, typename Allocator = std::allocator<T>>
+class SPSCQueue { // NOLINT(clang-analyzer-optin.performance.Padding) -- Intentional cache-line isolation of reader/writer state.
 
 #if defined(__cpp_if_constexpr) && defined(__cpp_lib_void_t)
     template <typename Alloc2, typename = void> struct has_allocate_at_least : std::false_type {};

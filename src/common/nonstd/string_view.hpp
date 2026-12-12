@@ -1,5 +1,5 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
-// Copyright 2017-2020 by Martin Moene
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// -- Preserve upstream/generated API and style. Copyright 2017-2020 by Martin Moene
 //
 // string-view lite, a C++17-like string_view for C++98 and later.
 // For more information see https://github.com/martinmoene/string-view-lite

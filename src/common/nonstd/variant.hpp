@@ -1,5 +1,5 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
-// Copyright 2016-2018 by Martin Moene
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// -- Preserve upstream/generated API and style. Copyright 2016-2018 by Martin Moene
 //
 // https://github.com/martinmoene/variant-lite
 //

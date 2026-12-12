@@ -1,4 +1,5 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier) -- Preserve upstream/generated API and style.
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// -- Preserve upstream/generated API and style.
 /*
  * Boost Software License - Version 1.0 - August 17th, 2003
  *
