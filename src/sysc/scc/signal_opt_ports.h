@@ -29,7 +29,7 @@
 #define SCC_VIRT virtual
 #define SCC_OVERRIDE override
 #else
-#define SCC_VIRT /* non-virtual */
+#define SCC_VIRT     /* non-virtual */
 #define SCC_OVERRIDE /* non-virtual */
 #endif
 
