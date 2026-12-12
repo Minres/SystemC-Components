@@ -18,8 +18,6 @@
 #define SC_INCLUDE_DYNAMIC_PROCESSES
 #endif
 #include "hierarchy_dumper.h"
-#include "configurer.h"
-#include "perf_estimator.h"
 #include "report.h"
 #include "tracer.h"
 #include <deque>
@@ -152,6 +150,36 @@ std::string operator*(std::string const& str, const unsigned int level) {
 #endif
 #endif
 
+std::vector<std::string> scan_object(sc_core::sc_object const* obj, Module& current_module, unsigned const level);
+
+std::unique_ptr<Module> scan_sc_module(const sc_core::sc_module* mod, Module* current_module = nullptr, unsigned const level = 0) {
+    auto m = current_module ? new Module(mod->name(), mod->basename(), type(*mod), *current_module)
+                            : new Module(mod->name(), mod->basename(), type(*mod));
+    std::unordered_set<std::string> keep_outs;
+    for(auto* child : mod->get_child_objects()) {
+        const std::string child_name{child->basename()};
+        if(child_name.substr(0, 3) == "$$$")
+            continue;
+        if(!keep_outs.empty()) {
+            auto it = std::find_if(std::begin(keep_outs), std::end(keep_outs), [&child_name](std::string const& e) {
+                return child_name.size() > e.size() && child_name.substr(0, e.size()) == e;
+            });
+            if(it != std::end(keep_outs))
+                continue;
+        }
+        auto ks = scan_object(child, *m, level + 1);
+        if(ks.size())
+            for(auto& s : ks)
+                keep_outs.insert(s);
+    }
+
+    std::deque<Port> ports;
+    std::copy_if(m->ports.begin(), m->ports.end(), std::back_inserter(ports),
+                 [&keep_outs](Port const& p) { return keep_outs.count(p.name) == 0; });
+    if(m->ports.size() != ports.size())
+        m->ports = std::move(ports);
+    return std::unique_ptr<Module>{m};
+}
 std::vector<std::string> scan_object(sc_core::sc_object const* obj, Module& current_module, unsigned const level) {
     std::string name{obj->basename()};
     if(name.substr(0, 3) == "$$$")
@@ -159,24 +187,7 @@ std::vector<std::string> scan_object(sc_core::sc_object const* obj, Module& curr
     SCCDEBUG() << indent * level << obj->name() << "(" << obj->kind() << "), id=" << (object_counter + 1);
     std::string kind{obj->kind()};
     if(auto const* mod = dynamic_cast<sc_core::sc_module const*>(obj)) {
-        current_module.submodules.emplace_back(new Module(obj->name(), name, type(*obj), current_module));
-        std::unordered_set<std::string> keep_outs;
-        for(auto* child : mod->get_child_objects()) {
-            const std::string child_name{child->basename()};
-            if(child_name.substr(0, 3) == "$$$")
-                continue;
-            if(!keep_outs.empty()) {
-                auto it = std::find_if(std::begin(keep_outs), std::end(keep_outs), [&child_name](std::string const& e) {
-                    return child_name.size() > e.size() && child_name.substr(0, e.size()) == e;
-                });
-                if(it != std::end(keep_outs))
-                    continue;
-            }
-            auto ks = scan_object(child, *current_module.submodules.back(), level + 1);
-            if(ks.size())
-                for(auto& s : ks)
-                    keep_outs.insert(s);
-        }
+        current_module.submodules.push_back(scan_sc_module(mod, &current_module, level));
     } else if(kind == "sc_clock") {
         auto const* prim_chan = dynamic_cast<sc_core::sc_prim_channel const*>(obj);
         current_module.submodules.emplace_back(new Module(obj->name(), name, type(*obj), current_module));
@@ -308,7 +319,7 @@ void generate_elk(std::ostream& e, Module const& module, unsigned level = 0) {
     e << indent * level << "label \"" << module.name << "\"\n";
 
     for(auto& port : module.ports) {
-        SCCDEBUG() << "    " << port.name << "\n";
+        SCCDEBUG() << "    " << port.name;
         auto side = port.input ? "WEST" : "EAST";
         e << indent * level << "port " << port.name << " { ^port.side: " << side << " label '" << port.name << "' }\n";
     }
@@ -595,24 +606,43 @@ void generate_mod_json(writer_type& writer, hierarchy_dumper::file_type type, Mo
     writer.EndObject();
 }
 
-std::unique_ptr<Module> scan_object_tree() {
-    std::vector<sc_core::sc_object*> obja = sc_core::sc_get_top_level_objects();
-    if(obja.size() == 1 && std::string(obja[0]->kind()) == "sc_module" && std::string(obja[0]->basename()).substr(0, 3) != "$$$") {
-        SCCDEBUG() << obja[0]->name() << "(" << obja[0]->kind() << ")";
-        auto top_module = scc::make_unique<Module>(obja[0]->name(), obja[0]->basename(), type(*obja[0]));
-        for(auto* child : obja[0]->get_child_objects())
-            scan_object(child, *top_module, 1);
-        return top_module;
+std::unique_ptr<Module> scan_object_tree(std::vector<sc_core::sc_object*> top_objects = sc_core::sc_get_top_level_objects()) {
+    if(top_objects.size() == 1 && std::string(top_objects[0]->kind()) == "sc_module" &&
+       std::string(top_objects[0]->basename()).substr(0, 3) != "$$$") {
+        SCCDEBUG() << top_objects[0]->name() << "(" << top_objects[0]->kind() << ")";
+        auto* mod = dynamic_cast<sc_core::sc_module*>(top_objects.front());
+        return scan_sc_module(mod);
     } else {
         SCCDEBUG() << "sc_main ( function sc_main() )";
         auto top_module = scc::make_unique<Module>("sc_main", "sc_main", "sc_main()");
-        for(auto* child : obja)
+        for(auto* child : top_objects)
             scan_object(child, *top_module, 1);
         return top_module;
     }
 }
-void dump_structure(std::ostream& e, hierarchy_dumper::file_type format) {
-    auto top_module = scan_object_tree();
+
+#ifdef SCC_DEBUG_DUMPER
+void dump_module_tree(Module& top, unsigned ident = 0) {
+    std::string padding(ident, ' ');
+    std::cout << padding << "M:" << top.name << '\n';
+    padding.append(4, ' ');
+    for(auto const& port : top.ports) {
+        if(port.input)
+            std::cout << fmt::format("{}I:{} {:p}\n", padding, port.name, port.port_if);
+        else
+            std::cout << fmt::format("{}O:{} {:p}\n", padding, port.name, port.port_if);
+    }
+    for(auto const& module : top.submodules) {
+        dump_module_tree(*module, ident + 4);
+    }
+}
+#endif
+
+void dump_structure(std::ostream& e, hierarchy_dumper::file_type format, std::vector<sc_core::sc_object*> const& top_objects) {
+    auto top_module = top_objects.empty() ? scan_object_tree() : scan_object_tree(top_objects);
+#ifdef SCC_DEBUG_DUMPER
+    dump_module_tree(*top_module);
+#endif
     infer_implicit_ports(*top_module);
     if(format == hierarchy_dumper::ELKT) {
         e << "algorithm: org.eclipse.elk.layered\n";
@@ -692,8 +722,12 @@ hierarchy_dumper::~hierarchy_dumper() = default;
 void hierarchy_dumper::start_of_simulation() {
     if(dump_hier_file_name.size()) {
         std::ofstream of{dump_hier_file_name};
-        if(of.is_open())
-            dump_structure(of, dump_format);
+        if(of.is_open()) {
+            std::vector<sc_core::sc_object*> top_objects;
+            if(top_object)
+                top_objects.push_back(top_object);
+            dump_structure(of, dump_format, top_objects);
+        }
     }
 }
 } // namespace scc
