@@ -58,24 +58,32 @@ struct clocked_target_socket {
         tlm::scc::target_mixin<tlm::tlm_target_socket<128>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<256>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<512>>,
+        tlm::scc::target_mixin<tlm::tlm_target_socket<1024>>,
+        tlm::scc::target_mixin<tlm::tlm_target_socket<2048>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<0, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<32, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<64, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<128, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<256, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::tlm_target_socket<512, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::target_mixin<tlm::tlm_target_socket<1024, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::target_mixin<tlm::tlm_target_socket<2048, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<0>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<32>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<64>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<128>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<256>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<512>>,
+        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<1024>>,
+        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<2048>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<0, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<32, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<64, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<128, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<256, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
-        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<512, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>
+        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<512, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<1024, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::target_mixin<tlm::scc::lwtr::tlm_rec_target_socket<2048, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>
         > sckt;
     // clang-format on
     scc::sc_in_opt<sc_core::sc_time> clk;
@@ -96,12 +104,16 @@ struct clocked_initiator_socket {
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<128>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<256>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<512>>,
+        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<1024>>,
+        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<2048>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<0, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<32, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<64, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<128, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
         tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<256, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
-        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<512, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>
+        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<512, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<1024, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>,
+        tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<2048, tlm::tlm_base_protocol_types, 1, sc_core::SC_ZERO_OR_MORE_BOUND>>
         > sckt;
     // clang-format on
     scc::sc_in_opt<sc_core::sc_time> clk;
@@ -158,6 +170,7 @@ struct nu_router : sc_core::sc_module {
      * @throws std::bad_variant_access if the stored socket type does not match the requested type.
      */
     template <unsigned BUSWIDTH> tlm::tlm_target_socket<BUSWIDTH>& target_socket(size_t idx) {
+        static_assert(BUSWIDTH <= 2048, "bus width larger than 2048 is not supported");
         if(std::holds_alternative<std::monostate>(targets[idx].sckt)) {
             // we need to make a copy since the call tree invokes sc_gen_unique_name which kills the returned charachter buffer
             auto sckt_name = std::string(sc_core::sc_gen_unique_name(fmt::format("tgt_{}", idx).c_str(), true));
@@ -193,6 +206,7 @@ struct nu_router : sc_core::sc_module {
      * @throws std::bad_variant_access if the stored socket type does not match the requested type.
      */
     template <unsigned BUSWIDTH> tlm::tlm_initiator_socket<BUSWIDTH>& initiator_socket(size_t idx) {
+        static_assert(BUSWIDTH <= 2048, "bus width larger than 2048 is not supported");
         if(std::holds_alternative<std::monostate>(initiators[idx].sckt)) {
             auto guard = scc::get_hierarchy_scope(this);
             auto& sckt = initiators[idx].sckt.template emplace<tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<BUSWIDTH>>>(
