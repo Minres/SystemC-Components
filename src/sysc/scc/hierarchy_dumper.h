@@ -52,6 +52,8 @@ public:
      */
     ~hierarchy_dumper() override;
 
+    void set_top_module(sc_core::sc_module* top_object) { this->top_object = top_object; }
+
 private:
     std::string dump_hier_file_name{""};
     /**
@@ -61,6 +63,7 @@ private:
      */
     void start_of_simulation() override;
     file_type const dump_format;
+    sc_core::sc_module* top_object{nullptr};
 };
 } // namespace scc
 /** @} */ // end of scc-sysc
