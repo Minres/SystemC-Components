@@ -364,7 +364,7 @@ public:
     virtual ~device();
     const char* kind() const override { return "scc::pci::device"; }
     //! Restore register defaults, reset MSI-X state, and update BAR mappings.
-    virtual void reset() override;
+    void reset() override;
 
     /**
      * @brief Declare an implemented BAR during model construction.
@@ -448,9 +448,9 @@ protected:
     bool message_dmi(tlm::tlm_generic_payload&, tlm::tlm_dmi&);
     void pci_receive_message(const ::pci::pci_target_socket&, ::pci::pci_message&, sc_core::sc_time&) override;
     //! Translate a PCI payload into the component transaction and register dispatch path.
-    virtual void pci_transport(const ::pci::pci_target_socket& socket, ::pci::pci_payload& tx) override;
+    void pci_transport(const ::pci::pci_target_socket& socket, ::pci::pci_payload& tx) override;
     //! Forward DMI queries for prefetchable BARs to the bound target.
-    virtual bool pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci::pci_payload& tx, tlm::tlm_dmi& dmi) override;
+    bool pci_get_dmi_ptr(const ::pci::pci_target_socket& socket, const ::pci::pci_payload& tx, tlm::tlm_dmi& dmi) override;
 
     //! Forward a BAR-relative transaction, consuming annotated delay for PCI.
     tlm::tlm_response_status transport_bar(tlm::tlm_command command, const pcie::details::range& addr, void* data,
