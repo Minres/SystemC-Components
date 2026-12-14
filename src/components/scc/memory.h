@@ -161,8 +161,7 @@ protected:
 
     void set_clock_period(sc_core::sc_time period) {
         clk_period = period;
-        target.wr_resp_accept_delay_per_beat = period;
-        target.rd_resp_accept_delay_per_beat = period;
+        target.clock_period = period;
     }
 
     sc_core::sc_time clk_period;
