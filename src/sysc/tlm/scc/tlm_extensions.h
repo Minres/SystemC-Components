@@ -14,8 +14,8 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H_
-#define SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H_
+#ifndef SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H
+#define SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H
 
 #include "tlm_gp_shared.h"
 #include <tlm>
@@ -34,12 +34,12 @@ namespace scc {
 template <typename T> struct tlm_unmanaged_extension : public tlm_extension<T> {
     using type = T;
 
-    tlm_extension_base* clone() const override { return new type(static_cast<const T&>(*this)); }
+    SCC_NODISCARD tlm_extension_base* clone() const override { return new type(static_cast<const T&>(*this)); }
 
     void copy_from(tlm_extension_base const& other) override { this->operator=(static_cast<const type&>(other)); }
 
 protected:
-    tlm_unmanaged_extension(){};
+    tlm_unmanaged_extension() {};
 };
 /*!
  * \brief A managed extension for TLM transactions.
@@ -52,8 +52,8 @@ template <typename T> struct tlm_managed_extension : public tlm_extension<T> {
 
     using type = T;
 
-    template <typename... Args> static type* allocate(Args&&... args) {
-        auto* ret = new(pool::allocate()) type(std::forward<Args>(args)...);
+    template <typename... ARGS> static type* allocate(ARGS&&... args) {
+        auto* ret = new(pool::allocate()) type(std::forward<ARGS>(args)...);
         ret->is_pooled = true;
         return ret;
     }
@@ -64,7 +64,7 @@ template <typename T> struct tlm_managed_extension : public tlm_extension<T> {
         return ret;
     }
 
-    tlm_extension_base* clone() const {
+    SCC_NODISCARD tlm_extension_base* clone() const {
         return allocate(); // Maybe static_cast<const T&>(*this)
     }
 
@@ -112,19 +112,19 @@ private:
  */
 struct data_buffer : public tlm::tlm_extension<data_buffer> {
 
-    tlm_extension_base* clone() const override {
-        data_buffer* ext = new data_buffer;
-        ext->buffer_ = buffer_;
+    SCC_NODISCARD tlm_extension_base* clone() const override {
+        auto* ext = new data_buffer;
+        ext->buffer = buffer;
         return ext;
     }
-    void copy_from(tlm_extension_base const& from) override { buffer_ = static_cast<data_buffer const&>(from).buffer_; }
+    void copy_from(tlm_extension_base const& from) override { buffer = static_cast<data_buffer const&>(from).buffer; }
 
-    std::vector<unsigned char> const& data() const { return buffer_; }
-    void set_size(uint32_t size) { buffer_.resize(size); }
-    unsigned char* get_buf_ptr() { return buffer_.data(); }
+    SCC_NODISCARD std::vector<unsigned char> const& data() const { return buffer; }
+    void set_size(uint32_t size) { buffer.resize(size); }
+    unsigned char* get_buf_ptr() { return buffer.data(); }
 
 private:
-    std::vector<unsigned char> buffer_;
+    std::vector<unsigned char> buffer;
 };
 /*!
  * \brief Extension for a TLM payload.
@@ -135,8 +135,8 @@ private:
  */
 struct tlm_payload_extension : public tlm::tlm_extension<tlm_payload_extension> {
 
-    tlm_extension_base* clone() const override {
-        tlm_payload_extension* ext = new tlm_payload_extension(*this);
+    SCC_NODISCARD tlm_extension_base* clone() const override {
+        auto* ext = new tlm_payload_extension(*this);
         return ext;
     }
 
@@ -147,4 +147,4 @@ struct tlm_payload_extension : public tlm::tlm_extension<tlm_payload_extension> 
 
 } // namespace scc
 } // namespace tlm
-#endif /* SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H_ */
+#endif /* SC_COMPONENTS_INCL_TLM_TLM_EXTENSIONS_H */
