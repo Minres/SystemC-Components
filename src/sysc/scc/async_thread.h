@@ -25,13 +25,13 @@ struct async_thread : sc_core::sc_prim_channel {
 
     void start(std::function<sc_core::sc_time()> const& f) {
         SCCTRACE(SCOBJ) << "Starting new thread";
-        t1 = std::move(std::thread([this, f]() {
+        t1 = std::thread([this, f]() {
             try {
                 finish_time.store(f().value());
                 async_request_update();
             } catch(std::future_error& e) {
             }
-        }));
+        });
         active = true;
     }
 

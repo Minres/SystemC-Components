@@ -20,6 +20,7 @@
 #include <functional>
 #include <sstream>
 #include <tlm>
+#include <utility>
 
 //! @brief SystemC TLM
 namespace tlm {
@@ -81,8 +82,8 @@ private:
         using transport_fct = std::function<sync_enum_type(transaction_type&, phase_type&, sc_core::sc_time&)>;
         using invalidate_dmi_fct = std::function<void(sc_dt::uint64, sc_dt::uint64)>;
 
-        bw_transport_if(const std::string& name)
-        : m_name(name)
+        bw_transport_if(std::string name)
+        : m_name(std::move(name))
         , m_transport_ptr(0)
         , m_invalidate_direct_mem_ptr(0) {}
 
