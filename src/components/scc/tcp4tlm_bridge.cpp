@@ -318,23 +318,19 @@ template <tcp4tlm::connection_type CON_TYPE> void tcp4tlm_bridge<CON_TYPE>::timi
 
 template <tcp4tlm::connection_type CON_TYPE>
 tlm::scc::tlm_gp_shared_ptr tcp4tlm_bridge<CON_TYPE>::init_gp(const tcp4tlm::BusOpMsg* const msg) {
-    tlm::scc::tlm_gp_shared_ptr gp = mm.get().allocate<tlm::scc::data_buffer>();
-    auto ext = gp->get_extension<tlm::scc::data_buffer>();
+    tlm::scc::tlm_gp_shared_ptr gp = mm.get().allocate();
+    auto be = msg->byte_enable() != nullptr && msg->byte_enable()->size() > 0;
     gp->set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
     gp->set_address(msg->address());
     gp->set_streaming_width(msg->size());
-    gp->set_data_length(msg->size());
-    ext->set_size(msg->size());
-    gp->set_data_ptr(ext->get_buf_ptr());
+    tlm::scc::tlm_gp_mm::add_data_ptr(msg->size(), *gp, be);
     if(msg->data() == nullptr || msg->data()->size() == 0) {
         gp->set_command(tlm::TLM_READ_COMMAND);
     } else {
         gp->set_command(tlm::TLM_WRITE_COMMAND);
         std::memcpy(gp->get_data_ptr(), msg->data()->Data(), gp->get_data_length());
     }
-    if(msg->byte_enable() != nullptr && msg->byte_enable()->size() > 0) {
-        gp->set_byte_enable_length(msg->byte_enable()->size());
-        gp->set_byte_enable_ptr(new uint8_t[msg->byte_enable()->size()]); // TODO: this might result in a memeory leak
+    if(be) {
         std::memcpy(gp->get_byte_enable_ptr(), msg->data()->Data(), gp->get_data_length());
     }
     return gp;
