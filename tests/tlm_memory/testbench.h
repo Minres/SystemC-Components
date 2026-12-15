@@ -29,6 +29,8 @@ struct testbench : public sc_core::sc_module {
     tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<scc::LT>> isck{"isck"};
     tlm::scc::scv::tlm_recorder_module<scc::LT> rec{"rec"};
     scc::tl_memory<1_kB, scc::LT> mem{"mem"};
+    scc::memory<128, scc::LT, 2> small_pages{"small_pages"};
+    tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<scc::LT>> small_pages_isck{"small_pages_isck"};
 
     testbench()
     : testbench(sc_core::sc_gen_unique_name("testbench", false)) {}
@@ -38,6 +40,7 @@ struct testbench : public sc_core::sc_module {
         isck(rec.ts);
         rec.is(mem.target);
         mem.clk_i(clk);
+        small_pages_isck(small_pages.target);
     }
     void start_of_simulation() { clk = 10_ns; }
 };

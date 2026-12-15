@@ -14,11 +14,12 @@ global_time_keeper::~global_time_keeper() {
     // shutting down time keeper thread
     stop_it.store(true);
     update.notify_all();
+    if(worker.joinable())
+        worker.join();
 }
 // this function will be called from the systemc thread
 void global_time_keeper::start() {
-    std::thread t{&global_time_keeper::sync_local_times, this};
-    t.detach();
+    worker = std::thread{&global_time_keeper::sync_local_times, this};
     started = true;
 }
 // this function will be called from the systemc thread
@@ -33,9 +34,11 @@ size_t global_time_keeper::get_channel_index() {
 // runs in a background thread
 void global_time_keeper::sync_local_times() {
     std::unique_lock<std::mutex> lock{upd_mtx};
-    while(true) {
+    while(!stop_it.load()) {
         update.wait_for(lock, std::chrono::milliseconds(1),
                         [this]() -> bool { return update_it.load(std::memory_order_relaxed) || stop_it.load(std::memory_order_relaxed); });
+        if(stop_it.load())
+            break;
         if(update_it.exchange(false)) {
 #ifdef DEBUG_MT_SCHEDULING
             SCCTRACEALL("global_time_keeper::sync_local_times") << "update loop";
@@ -56,7 +59,11 @@ void global_time_keeper::sync_local_times() {
                         SCCTRACEALL("global_time_keeper::sync_local_times")
                             << "forwarding task of client " << client_coms_channel.my_id << " with timestamp t=" << res->time_tick;
 #endif
-                        pending_tasks.emplace(client_coms_channel.my_id, res->time_tick, std::move(res->task));
+                        while(!pending_tasks.try_emplace(client_coms_channel.my_id, res->time_tick, std::move(res->task))) {
+                            if(stop_it.load())
+                                return;
+                            std::this_thread::yield();
+                        }
                         has_task = true;
                     }
                     client_coms_channel.client2time_keeper.pop();
@@ -83,8 +90,6 @@ void global_time_keeper::sync_local_times() {
 #ifdef DEBUG_MT_SCHEDULING
             SCCTRACEALL("global_time_keeper::sync_local_times") << "window_min_time=" << client_min_time;
 #endif
-        } else if(stop_it.load()) {
-            break;
         }
     }
 }

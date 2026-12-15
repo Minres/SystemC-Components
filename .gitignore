@@ -17,3 +17,4 @@
 *.log
 *.scview
 *.json
+.codex/config.toml

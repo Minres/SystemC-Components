@@ -168,10 +168,10 @@ protected:
 
 public:
     //!! handle the memory operation independent on interface function used
-    int handle_operation(tlm::tlm_generic_payload& trans, sc_core::sc_time& delay);
+    unsigned handle_operation(tlm::tlm_generic_payload& trans, sc_core::sc_time& delay);
     //! handle the dmi functionality
     bool handle_dmi(tlm::tlm_generic_payload& gp, tlm::tlm_dmi& dmi_data);
-    std::function<int(this_class&, tlm::tlm_generic_payload&, sc_core::sc_time& delay)> operation_cb;
+    std::function<unsigned(this_class&, tlm::tlm_generic_payload&, sc_core::sc_time& delay)> operation_cb;
     std::function<bool(this_class&, tlm::tlm_generic_payload&, tlm::tlm_dmi&)> dmi_cb;
 };
 
@@ -185,17 +185,17 @@ template <unsigned long long SIZE, unsigned BUSWIDTH = LT, unsigned PAGE_ADDR_BI
 using tc_memory_trc = ticking_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true, ::tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>;
 
 template <unsigned long long SIZE, unsigned BUSWIDTH = LT>
-int handle_operation(memory<SIZE, BUSWIDTH>&, tlm::tlm_generic_payload&, sc_core::sc_time& delay);
+unsigned handle_operation(memory<SIZE, BUSWIDTH>&, tlm::tlm_generic_payload&, sc_core::sc_time& delay);
 
 struct host_mem_map_extension : public tlm::tlm_extension<host_mem_map_extension> {
-    tlm_extension_base* clone() const override { return nullptr; }
+    SCC_NODISCARD tlm_extension_base* clone() const override { return nullptr; }
     void copy_from(tlm_extension_base const& ext) override {}
     host_mem_map_extension(uint8_t* data, size_t size)
     : range(data, data + size) {}
     host_mem_map_extension(size_t size)
     : range(nullptr, size) {}
     host_mem_map_extension() = default;
-    ~host_mem_map_extension() {}
+    ~host_mem_map_extension() override = default;
     nonstd::span<uint8_t> range;
 };
 
@@ -232,8 +232,8 @@ memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::memory(const sc
 }
 
 template <unsigned long long SIZE, unsigned BUSWIDTH, unsigned PAGE_ADDR_BITS, bool USE_CYCLES, typename SOCKET_TYPE>
-int memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle_operation(tlm::tlm_generic_payload& trans,
-                                                                                      sc_core::sc_time& delay) {
+unsigned memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle_operation(tlm::tlm_generic_payload& trans,
+                                                                                           sc_core::sc_time& delay) {
     uint64_t adr = trans.get_address();
     uint8_t* ptr = trans.get_data_ptr();
     unsigned len = trans.get_data_length();
@@ -242,7 +242,7 @@ int memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle_oper
     // check address range and check for unsupported features,
     //   i.e. byte enables, streaming, and bursts
     // Can ignore DMI hint and extensions
-    if(adr + len > ::sc_dt::uint64(SIZE)) {
+    if(adr > SIZE || len > SIZE - adr) {
         SC_REPORT_ERROR("TLM-2", "generic payload transaction exceeeds memory size");
         trans.set_response_status(tlm::TLM_ADDRESS_ERROR_RESPONSE);
         return 0;
@@ -251,6 +251,11 @@ int memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle_oper
         SCCERR(SCMOD) << "Streaming width: " << wid << ", data length: " << len;
         SC_REPORT_ERROR("TLM-2", "generic payload transaction not supported");
         trans.set_response_status(tlm::TLM_GENERIC_ERROR_RESPONSE);
+        return 0;
+    }
+    const unsigned byte_enable_length = trans.get_byte_enable_length();
+    if(byt && !byte_enable_length) {
+        trans.set_response_status(tlm::TLM_BYTE_ENABLE_ERROR_RESPONSE);
         return 0;
     }
     auto scattered =
@@ -262,77 +267,51 @@ int memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle_oper
     trans.set_dmi_allowed(allow_dmi.get_value());
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
     auto hm_entry = host_mem_lut.getEntry(adr);
-    if(cmd == tlm::TLM_READ_COMMAND) {
-        delay += delay_spec_type<USE_CYCLES>::get_effective_value(rd_resp_delay, clk_period);
-        if(hm_entry.ptr) {
-            auto hm_start_offs = adr - hm_entry.base;
-            auto hm_end_offs = hm_start_offs + len;
-            auto hm_ptr = hm_entry.ptr + hm_start_offs;
-            if(hm_end_offs < hm_entry.size) {
-                std::copy(hm_ptr, hm_ptr + len, ptr);
-            } else {
-                auto transfer_length = hm_end_offs - hm_start_offs;
-                std::copy(hm_ptr, hm_ptr + transfer_length, ptr);
-                for(size_t i = transfer_length; i < len; i++)
-                    ptr[i] = scc::MT19937::uniform() % 256;
-            }
+    auto enabled = [byt, byte_enable_length](size_t index) {
+        return !byt || byt[index % byte_enable_length] == 0xff;
+    };
+    auto read_bytes = [&](uint8_t const* source, size_t count, size_t offset) {
+        if(source && !scattered) {
+            std::copy(source, source + count, ptr + offset);
         } else {
-            if(mem.is_allocated(adr)) {
-                const auto& p = mem(adr / mem.page_size);
-                auto offs = adr & mem.page_addr_mask;
-                if((offs + len) > mem.page_size) {
-                    auto first_part = mem.page_size - offs;
-                    std::copy(p.data() + offs, p.data() + offs + first_part, ptr);
-                    const auto& p2 = mem((adr / mem.page_size) + 1);
-                    auto second_part = len - first_part;
-                    std::copy(p2.data(), p2.data() + second_part, ptr + first_part);
-                } else {
-                    std::copy(p.data() + offs, p.data() + offs + len, ptr);
-                }
-            } else {
-                // no allocated page so return randomized data
-                for(size_t i = 0; i < len; i++)
-                    ptr[i] = scc::MT19937::uniform() % 256;
-            }
+            for(size_t i = 0; i < count; ++i)
+                if(enabled(offset + i))
+                    ptr[offset + i] = source ? source[i] : scc::MT19937::uniform() % 256;
         }
-    } else if(cmd == tlm::TLM_WRITE_COMMAND) {
-        delay += delay_spec_type<USE_CYCLES>::get_effective_value(wr_resp_delay, clk_period);
+    };
+    auto write_bytes = [&](uint8_t* destination, size_t count, size_t offset) {
+        if(!scattered) {
+            std::copy(ptr + offset, ptr + offset + count, destination);
+        } else {
+            for(size_t i = 0; i < count; ++i)
+                if(enabled(offset + i))
+                    destination[i] = ptr[offset + i];
+        }
+    };
+    if(cmd == tlm::TLM_READ_COMMAND || cmd == tlm::TLM_WRITE_COMMAND) {
+        const bool reading = cmd == tlm::TLM_READ_COMMAND;
+        delay += delay_spec_type<USE_CYCLES>::get_effective_value(reading ? rd_resp_delay : wr_resp_delay, clk_period);
         if(UNLIKELY(hm_entry.ptr)) {
             auto hm_start_offs = adr - hm_entry.base;
-            auto hm_end_offs = adr + len - hm_entry.base;
-            auto hm_ptr = hm_entry.ptr + hm_start_offs;
-            auto transfer_length = hm_end_offs < hm_entry.size ? len : hm_end_offs - hm_start_offs;
-            if(scattered) {
-                for(size_t i = 0; i < transfer_length; ++i)
-                    if(byt[i] == 0xff)
-                        *(hm_ptr + i) = *(ptr + i);
-            } else
-                std::copy(ptr, ptr + transfer_length, hm_ptr);
+            auto transfer_length = std::min<uint64_t>(len, hm_entry.size - hm_start_offs);
+            if(reading) {
+                read_bytes(hm_entry.ptr + hm_start_offs, transfer_length, 0);
+                read_bytes(nullptr, len - transfer_length, transfer_length);
+            } else {
+                write_bytes(hm_entry.ptr + hm_start_offs, transfer_length, 0);
+            }
         } else {
-            auto& p = mem(adr / mem.page_size);
-            auto offs = adr & mem.page_addr_mask;
-            if(UNLIKELY((offs + len) > mem.page_size)) { // we cross a page of the memory
-                auto first_part = mem.page_size - offs;
-                if(scattered) {
-                    for(size_t i = 0; i < first_part; ++i)
-                        if(byt[i] == 0xff)
-                            *(p.data() + offs + i) = *(ptr + i);
-                } else
-                    std::copy(ptr, ptr + first_part, p.data() + offs);
-                auto& p2 = mem((adr / mem.page_size) + 1);
-                if(scattered) {
-                    for(size_t i = 0, j = first_part; j < len; ++i, ++j)
-                        if(byt[j] == 0xff)
-                            *(p2.data() + i) = *(ptr + j);
-                } else
-                    std::copy(ptr + first_part, ptr + len, p2.data());
-            } else { // we stay within a page of the memory
-                if(scattered) {
-                    for(size_t i = 0; i < len; ++i)
-                        if(byt[i] == 0xff)
-                            *(p.data() + offs + i) = *(ptr + i);
-                } else
-                    std::copy(ptr, ptr + len, p.data() + offs);
+            for(size_t offset = 0; offset < len;) {
+                const auto address = adr + offset;
+                const auto page_offset = address & mem.PAGE_ADDR_MASK;
+                const auto count = std::min<uint64_t>(len - offset, mem.PAGE_SIZE - page_offset);
+                if(reading) {
+                    auto* source = mem.is_allocated(address) ? mem(address / mem.PAGE_SIZE).data() + page_offset : nullptr;
+                    read_bytes(source, count, offset);
+                } else {
+                    write_bytes(mem(address / mem.PAGE_SIZE).data() + page_offset, count, offset);
+                }
+                offset += count;
             }
         }
     }
@@ -349,9 +328,9 @@ inline bool memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::han
             dmi_data.set_end_address(hm_entry.base + hm_entry.size - 1);
             dmi_data.set_dmi_ptr(hm_entry.ptr);
         } else {
-            auto& p = mem(gp.get_address() / mem.page_size);
-            auto start_address = gp.get_address() & ~mem.page_addr_mask;
-            auto end_address = std::min<uint64_t>(start_address + mem.page_size, SIZE);
+            auto& p = mem(gp.get_address() / mem.PAGE_SIZE);
+            auto start_address = gp.get_address() & ~mem.PAGE_ADDR_MASK;
+            auto end_address = std::min<uint64_t>(start_address + mem.PAGE_SIZE, SIZE);
             dmi_data.set_start_address(start_address);
             dmi_data.set_end_address(end_address - 1);
             dmi_data.set_dmi_ptr(p.data());

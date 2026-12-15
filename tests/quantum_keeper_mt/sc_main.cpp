@@ -38,7 +38,7 @@ int sc_main(int argc, char* argv[]) {
         // instantiate design(s)
         top_module top_mod("top_module_inst");
         // Start the simulation
-        sc_core::sc_start(20_us);
+        sc_core::sc_start();
         if(sc_core::sc_is_running())
             sc_core::sc_stop();
         SCCINFO() << "Simulation finished";

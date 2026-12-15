@@ -1,11 +1,9 @@
-#ifndef _TOP_MODULE_H_
-#define _TOP_MODULE_H_
+#ifndef TOP_MODULE_H
+#define TOP_MODULE_H
 
 #include "scc/mt19937_rng.h"
-#include <atomic>
 #include <chrono>
 #include <scc/async_queue.h>
-#include <scc/async_thread.h>
 #include <scc/report.h>
 #include <scc/router.h>
 #include <systemc>
@@ -19,7 +17,7 @@
 
 enum { CLIENT_DELAY = 100, SC_DELAY = 10 };
 
-struct initiator : ::sc_core ::sc_module {
+struct initiator : ::sc_core::sc_module {
     tlm_utils::simple_initiator_socket<initiator, scc::LT> isckt{"isckt"};
 
     initiator(sc_core::sc_module_name nm, sc_core::sc_time period = 1_us)
@@ -28,15 +26,16 @@ struct initiator : ::sc_core ::sc_module {
         SC_THREAD(run);
     }
 
-    ~initiator() = default;
+    ~initiator() override = default;
+
+    bool finished{false};
 
 private:
     void run() {
         wait(sc_core::SC_ZERO_TIME); // guard elaboration phase
         quantum_keeper.reset();
-        core_executor.start([this]() { return thread_exec(); });
-        wait(core_executor.thread_finish_event());
-        sc_core::sc_stop();
+        quantum_keeper.run_thread([this]() { return thread_exec(); });
+        finished = true;
     }
 
     sc_core::sc_time thread_exec() {
@@ -64,12 +63,11 @@ private:
         return quantum_keeper.get_local_absolute_time();
     }
     tlm::scc::quantumkeeper_mt quantum_keeper;
-    scc::async_thread core_executor;
     const sc_core::sc_time period{1_us};
 };
 
 // top_module
-struct top_module : ::sc_core ::sc_module {
+struct top_module : ::sc_core::sc_module {
     initiator core0{"core0"};
     initiator core1{"core1", 1500_ns};
     scc::router<scc::LT> router{"router", 1, 2};
@@ -86,23 +84,24 @@ struct top_module : ::sc_core ::sc_module {
         SC_THREAD(run);
     }
 
-    ~top_module() = default;
+    ~top_module() override = default;
 
     void b_transport(tlm::tlm_generic_payload& gp, sc_core::sc_time& t) {
         SCCDEBUG(SCMOD) << "Received b_transport call at local time " << t;
-        double cycles = rng.uniform(0, 5);
-        t += sc_core::sc_time(cycles, sc_core::SC_US);
+        auto cycles = rng.uniform(0, 5);
+        t += sc_core::sc_time(static_cast<double>(cycles), sc_core::SC_US);
         gp.set_response_status(tlm::TLM_OK_RESPONSE);
     }
 
     void run() {
         wait(sc_core::SC_ZERO_TIME);
-        while(true) {
+        while(!core0.finished || !core1.finished) {
             std::this_thread::sleep_for(std::chrono::milliseconds(SC_DELAY));
             wait(500_ns);
         }
+        sc_core::sc_stop();
     }
 
     scc::MT19937 rng;
 };
-#endif // _TOP_MODULE_H_
+#endif // TOP_MODULE_H
