@@ -94,9 +94,7 @@ struct thread_pool {
 private:
     template <std::size_t... I> struct indices {};
     template <std::size_t N, std::size_t... I> struct make_indices : make_indices<N - 1, N - 1, I...> {};
-    template <std::size_t... I> struct make_indices<0, I...> {
-        using type = indices<I...>;
-    };
+    template <std::size_t... I> struct make_indices<0, I...> { using type = indices<I...>; };
 
     template <typename T>
     using task_argument =

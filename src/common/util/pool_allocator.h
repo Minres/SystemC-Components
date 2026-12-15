@@ -209,9 +209,7 @@ public:
     bool operator!=(stl_pool_allocator const& o_allocator) { return !operator==(o_allocator); }
 
 private:
-    static unsigned pool_index(size_type n) noexcept {
-        return n <= 1 ? 0 : n > 4096 ? 13 : util::ilog2(static_cast<uint32_t>(n - 1)) + 1;
-    }
+    static unsigned pool_index(size_type n) noexcept { return n <= 1 ? 0 : n > 4096 ? 13 : util::ilog2(static_cast<uint32_t>(n - 1)) + 1; }
 };
 
 template <size_t ELEM_SIZE, unsigned CHUNK_SIZE> pool_allocator<ELEM_SIZE, CHUNK_SIZE>& pool_allocator<ELEM_SIZE, CHUNK_SIZE>::get() {
