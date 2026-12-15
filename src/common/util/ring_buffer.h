@@ -30,9 +30,14 @@ SOFTWARE.
  */
 #pragma once
 
+#include "util/attributes.h"
+#include <algorithm>
 #include <cassert>
+#include <cstddef>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 namespace util {
@@ -41,13 +46,13 @@ namespace util {
 template <class T> class ring_buffer {
 public:
     /// Iterator through the circular buffer
-    template <bool C_> class iterator_type {
+    template <bool C> class iterator_type {
     public:
         // Following typedefs must exist to allow instantiation of std::iterator_traits
         using difference_type = std::ptrdiff_t;
         using value_type = T;
-        using reference = typename std::conditional_t<C_, T const&, T&>;
-        using pointer = typename std::conditional_t<C_, T const*, T*>;
+        using reference = typename std::conditional<C, T const&, T&>::type;
+        using pointer = typename std::conditional<C, T const*, T*>::type;
         using iterator_category = std::bidirectional_iterator_tag;
 
         /// Default constructor
@@ -84,39 +89,39 @@ public:
         }
 
         /// Increment operator (postfix)
-        iterator_type<C_> operator++(int) {
-            iterator_type<C_> tmp = *this;
+        iterator_type<C> operator++(int) {
+            iterator_type<C> tmp = *this;
             pos = ring->increment(pos);
             return tmp;
         }
 
         /// Increment operator (prefix)
-        iterator_type<C_>& operator++() {
+        iterator_type<C>& operator++() {
             pos = ring->increment(pos);
             return *this;
         }
 
         /// Decrement operator (postfix)
-        iterator_type<C_> operator--(int) {
-            iterator_type<C_> tmp = *this;
+        iterator_type<C> operator--(int) {
+            iterator_type<C> tmp = *this;
             pos = ring->decrement(pos);
             return tmp;
         }
 
         /// Decrement operator (prefix)
-        iterator_type<C_>& operator--() {
+        iterator_type<C>& operator--() {
             pos = ring->decrement(pos);
             return *this;
         }
 
         /// Equality comparison
-        bool operator==(iterator_type<C_> const& it) const { return (ring == it.ring) && (pos == it.pos); }
+        bool operator==(iterator_type<C> const& it) const { return (ring == it.ring) && (pos == it.pos); }
 
         /// Inequality comparison
-        bool operator!=(iterator_type<C_> const& it) const { return !operator==(it); }
+        bool operator!=(iterator_type<C> const& it) const { return !operator==(it); }
 
         /// Assignment operator
-        iterator_type<C_>& operator=(iterator_type<C_> const& rhs) {
+        iterator_type<C>& operator=(iterator_type<C> const& rhs) {
             if(this != &rhs) {
                 ring = rhs.ring;
                 pos = rhs.pos;
@@ -125,54 +130,54 @@ public:
         }
 
         /// Addition operator
-        iterator_type<C_> operator+(size_t inc) const {
-            iterator_type<C_> tmp = *this;
+        iterator_type<C> operator+(size_t inc) const {
+            iterator_type<C> tmp = *this;
             tmp.pos = ring->add(pos, inc);
             return tmp;
         }
 
         /// Addition assignment operator
-        iterator_type<C_>& operator+=(size_t inc) {
+        iterator_type<C>& operator+=(size_t inc) {
             pos = ring->add(pos, inc);
             return *this;
         }
 
         /// Subtraction operator
-        iterator_type<C_> operator-(size_t dec) const {
-            iterator_type<C_> tmp = *this;
+        iterator_type<C> operator-(size_t dec) const {
+            iterator_type<C> tmp = *this;
             tmp.pos = ring->subtract(pos, dec);
             return tmp;
         }
 
         /// Subtraction assignment operator
-        iterator_type<C_>& operator-=(size_t dec) {
+        iterator_type<C>& operator-=(size_t dec) {
             pos = ring->subtract(pos, dec);
             return *this;
         }
 
         /// Difference operator
-        ptrdiff_t operator-(iterator_type<C_> const& other) const {
+        ptrdiff_t operator-(iterator_type<C> const& other) const {
             assert(ring == other.ring);
             size_t p1 = (pos != -1) ? pos : (ring->back_idx == ring->front_idx) ? ring->sz : ring->back_idx;
             size_t p2 = (other.pos != -1) ? other.pos : (ring->back_idx == ring->front_idx) ? ring->sz : ring->back_idx;
             if(p1 >= p2)
-                return p1 - p2;
+                return static_cast<ptrdiff_t>(p1 - p2);
             else
                 return ring->cap - p2 + p1;
         }
 
     private:
-        iterator_type(ring_buffer const* ring_, size_t pos_)
-        : ring(ring_)
-        , pos(pos_) {}
+        iterator_type(ring_buffer const* ring, size_t pos)
+        : ring(ring)
+        , pos(pos) {}
 
         ring_buffer const* ring;
         size_t pos;
         friend class ring_buffer;
     };
 
-    typedef iterator_type<false> iterator;
-    typedef iterator_type<true> const_iterator;
+    using iterator = iterator_type<false>;
+    using const_iterator = iterator_type<true>;
 
     /// Constructor
     ring_buffer(size_t size)
@@ -231,9 +236,9 @@ public:
             throw std::length_error("ring_buffer: trying to add an element to a buffer of size 0");
         if(sz && back_idx == front_idx)
             throw std::overflow_error("ring_buffer: overflow error");
-        sz++;
         buf[back_idx] = item;
         back_idx = (back_idx + 1) % cap;
+        sz++;
     }
 
     void push_back(T&& item) {
@@ -241,19 +246,19 @@ public:
             throw std::length_error("ring_buffer: trying to add an element to a buffer of size 0");
         if(sz && back_idx == front_idx)
             throw std::overflow_error("ring_buffer: overflow error");
-        sz++;
         buf[back_idx] = std::move(item);
         back_idx = (back_idx + 1) % cap;
+        sz++;
     }
 
     /// Return an iterator pointing to first (oldest) element in buffer
-    iterator begin() noexcept { return iterator(this, front_idx); }
+    iterator begin() noexcept { return iterator(this, sz ? front_idx : (size_t)(-1)); }
 
     /// Return a const iterator pointing to first (oldest) element in buffer
-    const_iterator begin() const noexcept { return const_iterator(this, front_idx); }
+    const_iterator begin() const noexcept { return const_iterator(this, sz ? front_idx : (size_t)(-1)); }
 
     /// Return a const iterator pointing to first (oldest) element in buffer
-    const_iterator cbegin() const noexcept { return const_iterator(this, front_idx); }
+    const_iterator cbegin() const noexcept { return begin(); }
 
     /// Return an iterator pointing past the last (newest) element in buffer
     iterator end() noexcept { return iterator(this, (size_t)(-1)); }
@@ -303,7 +308,7 @@ public:
     /// Remove all elements from buffer
     void clear(void) {
         for(size_t i = 0; i < sz; i++) {
-            buf[(front_idx + i) % cap].~T();
+            buf[(front_idx + i) % cap] = T{};
         }
 
         front_idx = back_idx;
@@ -311,13 +316,13 @@ public:
     }
 
     /// Return true if buffer is empty
-    bool empty(void) const noexcept { return (sz == 0); }
+    SCC_NODISCARD bool empty(void) const noexcept { return (sz == 0); }
 
     /// Return true if buffer is full
-    bool full(void) const noexcept { return (sz == cap); }
+    SCC_NODISCARD bool full(void) const noexcept { return (sz == cap); }
 
     /// Return maximum buffer size
-    size_t capacity(void) const noexcept { return cap; };
+    SCC_NODISCARD size_t capacity(void) const noexcept { return cap; };
 
     ///(Re)allocate buffer with a different capacity
     void resize(size_t new_cap) {
@@ -337,11 +342,11 @@ public:
     }
 
     /// Return number of elements in buffer
-    size_t size() const noexcept { return sz; }
+    SCC_NODISCARD size_t size() const noexcept { return sz; }
 
 private:
     /// increment an iterator index
-    size_t increment(size_t pos) const noexcept {
+    SCC_NODISCARD size_t increment(size_t pos) const noexcept {
         if(cap && pos != (size_t)-1)
             pos = (pos + 1) % cap;
         if(pos == back_idx)
@@ -350,7 +355,7 @@ private:
     }
 
     /// decrement an iterator index
-    size_t decrement(size_t pos) const noexcept {
+    SCC_NODISCARD size_t decrement(size_t pos) const noexcept {
         if(cap) {
             if(pos == (size_t)-1)
                 pos = (back_idx + cap - 1) % cap;
@@ -361,7 +366,7 @@ private:
     }
 
     /// add a value an iterator index
-    size_t add(size_t oldpos, size_t delta) const noexcept {
+    SCC_NODISCARD size_t add(size_t oldpos, size_t delta) const noexcept {
         if(cap && oldpos != -1) {
             size_t np = oldpos + (delta % cap);
             if(np >= cap && np >= back_idx + cap)
@@ -374,7 +379,7 @@ private:
     }
 
     /// subtract a value from an iterator index
-    size_t subtract(size_t oldpos, size_t delta) const noexcept {
+    SCC_NODISCARD size_t subtract(size_t oldpos, size_t delta) const noexcept {
         if(cap) {
             size_t np = (oldpos == (size_t)-1 ? back_idx : oldpos) - (delta % cap) + cap;
             if(np < front_idx)

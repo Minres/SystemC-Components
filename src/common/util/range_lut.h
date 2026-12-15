@@ -150,7 +150,7 @@ template <typename T> inline void range_lut<T>::addEntry(T const& i, uint64_t ba
 
 template <typename T> inline bool range_lut<T>::removeEntry(T i) {
     auto start = m_lut.begin();
-    while(start->second.index != i && start != m_lut.end())
+    while(start != m_lut.end() && start->second.index != i)
         start++;
     if(start != m_lut.end()) {
         if(start->second.type == SINGLE_BYTE_RANGE) {

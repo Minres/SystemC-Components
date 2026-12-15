@@ -14,13 +14,17 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _COMMON_UTIL_THREAD_POOL_H_
-#define _COMMON_UTIL_THREAD_POOL_H_
+#ifndef COMMON_UTIL_THREAD_POOL_H
+#define COMMON_UTIL_THREAD_POOL_H
 
+#include <condition_variable>
+#include <cstddef>
 #include <deque>
 #include <future>
-#include <thread>
+#include <mutex>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 /**
@@ -43,22 +47,22 @@ struct thread_pool {
     // the result out.
     //  template<class F, class R=typename std::result_of<F>::type>
     //  std::future<R> queue(F&& f) {
-    template <class F, class... Args> auto enqueue(F&& f, Args&&... args) -> std::future<typename std::result_of<F(Args...)>::type> {
-        using return_type = typename std::result_of<F(Args...)>::type;
+    template <class F, class... ARGS> auto enqueue(F&& f, ARGS&&... args) -> std::future<typename std::result_of<F(ARGS...)>::type> {
+        using return_type = typename std::result_of<F(ARGS...)>::type;
         // wrap the function object into a packaged task, splitting
         // execution from the return value:
-        std::packaged_task<return_type()> p(std::forward<F>(f));
-        auto r = p.get_future(); // get the return value before we hand off the task
+        queued_task<return_type, ARGS...> p(std::forward<F>(f), std::forward<ARGS>(args)...);
+        auto r = p.task.get_future(); // get the return value before we hand off the task
         {
             std::unique_lock<std::mutex> l(m);
-            work.emplace_back(std::move(p)); // store the task<R()> as a task<void()>
+            work.emplace_back(std::move(p)); // store the bound call as a task<void()>
         }
         v.notify_one(); // wake a thread to work on the task
         return r;       // return the future result of the task
     }
     // start N threads in the thread pool.
-    void start(std::size_t N = 1) {
-        for(std::size_t i = 0; i < N; ++i) {
+    void start(std::size_t n = 1) {
+        for(std::size_t i = 0; i < n; ++i) {
             // each thread is a std::async running this->thread_task():
             finished.push_back(std::async(std::launch::async, [this] { thread_task(); }));
         }
@@ -79,7 +83,7 @@ struct thread_pool {
         {
             std::unique_lock<std::mutex> l(m);
             for(auto&& unused : finished) {
-                work.push_back({});
+                work.emplace_back();
             }
         }
         v.notify_all();
@@ -88,6 +92,30 @@ struct thread_pool {
     ~thread_pool() { finish(); }
 
 private:
+    template <std::size_t... I> struct indices {};
+    template <std::size_t N, std::size_t... I> struct make_indices : make_indices<N - 1, N - 1, I...> {};
+    template <std::size_t... I> struct make_indices<0, I...> {
+        using type = indices<I...>;
+    };
+
+    template <typename T>
+    using task_argument =
+        typename std::conditional<std::is_lvalue_reference<T>::value, typename std::decay<T>::type&, typename std::decay<T>::type>::type;
+
+    template <typename R, typename... ARGS> struct queued_task {
+        template <typename F>
+        queued_task(F&& f, ARGS&&... args)
+        : task(std::forward<F>(f))
+        , arguments(std::forward<ARGS>(args)...) {}
+
+        void operator()() { invoke(typename make_indices<sizeof...(ARGS)>::type{}); }
+
+        template <std::size_t... I> void invoke(indices<I...>) { task(std::forward<task_argument<ARGS>>(std::get<I>(arguments))...); }
+
+        std::packaged_task<R(task_argument<ARGS>...)> task;
+        std::tuple<typename std::decay<ARGS>::type...> arguments;
+    };
+
     void thread_task() {
         while(true) {
             std::packaged_task<void()> f;
@@ -107,4 +135,4 @@ private:
 };
 } // namespace util
 /**@}*/
-#endif /* _COMMON_UTIL_THREAD_POOL_H_ */
+#endif /* COMMON_UTIL_THREAD_POOL_H */
