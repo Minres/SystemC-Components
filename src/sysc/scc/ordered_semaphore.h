@@ -95,6 +95,13 @@ public:
      */
     int post() override;
     /**
+     * @fn const sc_core::sc_event& get_post_event()
+     * @brief retrieve the event that is triggered when the semaphore is posted
+     *
+     * @return the post event
+     */
+    sc_core::sc_event const& get_post_event() { return free_evt; }
+    /**
      * @fn unsigned get_capacity()
      * @brief retrieve the initial capacity of the semaphore
      *
