@@ -267,9 +267,7 @@ unsigned memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, USE_CYCLES, SOCKET_TYPE>::handle
     trans.set_dmi_allowed(allow_dmi.get_value());
     trans.set_response_status(tlm::TLM_OK_RESPONSE);
     auto hm_entry = host_mem_lut.getEntry(adr);
-    auto enabled = [byt, byte_enable_length](size_t index) {
-        return !byt || byt[index % byte_enable_length] == 0xff;
-    };
+    auto enabled = [byt, byte_enable_length](size_t index) { return !byt || byt[index % byte_enable_length] == 0xff; };
     auto read_bytes = [&](uint8_t const* source, size_t count, size_t offset) {
         if(source && !scattered) {
             std::copy(source, source + count, ptr + offset);
