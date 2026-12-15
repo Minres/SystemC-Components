@@ -91,14 +91,7 @@ public:
     sc_core::sc_port<tlm::scc::pe::intor_bw_nb_t<payload_type>, 1, sc_core::SC_ZERO_OR_MORE_BOUND> bw_o{"bw_o"};
 
 protected:
-    clip_initiator_b(sc_core::sc_module_name const& nm, unsigned phitwidth = 256)
-    : sc_core::sc_module(nm)
-    , phitwidth(phitwidth) {
-        fw_i(*this);
-        SC_METHOD(process_peq);
-        sensitive << fw_peq.event();
-        dont_initialize();
-    }
+    clip_initiator_b(sc_core::sc_module_name const& nm, unsigned phitwidth = 256);
 
     void transport(payload_type& payload, bool lt_transport = false) override;
 
@@ -164,17 +157,7 @@ public:
     sc_core::sc_export<tlm::scc::pe::intor_bw_nb_t<payload_type>> bw_i{"bw_i"};
 
 protected:
-    clip_target_b(sc_core::sc_module_name const& nm, unsigned max_credits, unsigned phitwidth = 256)
-    : sc_core::sc_module(nm)
-    , credit_avail("credit_avail", max_credits)
-    , phitwidth(phitwidth)
-    , handle_credit_return(max_credits > 0) {
-        bw_i(*this);
-        if(handle_credit_return) {
-            SC_METHOD(process_crd);
-            sensitive << credit_avail.get_post_event();
-        }
-    }
+    clip_target_b(sc_core::sc_module_name const& nm, unsigned max_credits, unsigned phitwidth = 256);
 
     unsigned transport(payload_type& payload) override;
 
