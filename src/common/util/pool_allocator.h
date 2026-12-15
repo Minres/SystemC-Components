@@ -135,7 +135,7 @@ public:
     pointer allocate(size_type n, const void* = nullptr) {
         if(n > std::numeric_limits<std::size_t>::max() / sizeof(value_type))
             throw std::bad_array_new_length();
-        switch(util::ilog2(n)) {
+        switch(pool_index(n)) {
         case 0:
             return static_cast<value_type*>(util::pool_allocator<sizeof(value_type)>::get().allocate());
         case 1:
@@ -171,7 +171,7 @@ public:
     }
 
     void deallocate(T* p, size_type n) noexcept {
-        switch(util::ilog2(n)) {
+        switch(pool_index(n)) {
         case 0:
             return util::pool_allocator<sizeof(value_type)>::get().free(p);
         case 1:
@@ -191,13 +191,13 @@ public:
         case 8:
             return util::pool_allocator<sizeof(value_type) * 256>::get().free(p);
         case 9:
-            return util::pool_allocator<sizeof(value_type) * 512>::get().free(p);
+            return util::pool_allocator<sizeof(value_type) * 512, 2048>::get().free(p);
         case 10:
-            return util::pool_allocator<sizeof(value_type) * 1024>::get().free(p);
+            return util::pool_allocator<sizeof(value_type) * 1024, 1024>::get().free(p);
         case 11:
-            return util::pool_allocator<sizeof(value_type) * 2048>::get().free(p);
+            return util::pool_allocator<sizeof(value_type) * 2048, 512>::get().free(p);
         case 12:
-            return util::pool_allocator<sizeof(value_type) * 4096>::get().free(p);
+            return util::pool_allocator<sizeof(value_type) * 4096, 256>::get().free(p);
         default:
             std::free(p); // NOLINT(cppcoreguidelines-no-malloc) -- Raw storage is the allocator interface.
         }
@@ -207,6 +207,11 @@ public:
 
     bool operator==(stl_pool_allocator const&) { return true; }
     bool operator!=(stl_pool_allocator const& o_allocator) { return !operator==(o_allocator); }
+
+private:
+    static unsigned pool_index(size_type n) noexcept {
+        return n <= 1 ? 0 : n > 4096 ? 13 : util::ilog2(static_cast<uint32_t>(n - 1)) + 1;
+    }
 };
 
 template <size_t ELEM_SIZE, unsigned CHUNK_SIZE> pool_allocator<ELEM_SIZE, CHUNK_SIZE>& pool_allocator<ELEM_SIZE, CHUNK_SIZE>::get() {

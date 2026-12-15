@@ -3,6 +3,7 @@
 
 #include "types.h"
 #include <deque>
+#include <thread>
 
 namespace tlm {
 namespace scc {
@@ -120,6 +121,7 @@ protected:
     std::deque<thread_comms_channel> client_coms_channels;
     rigtorp::SPSCQueue<std::tuple<size_t, uint64_t, callback_task>> pending_tasks{1024};
     bool started = false;
+    std::thread worker;
 };
 } // namespace qk
 } // namespace scc

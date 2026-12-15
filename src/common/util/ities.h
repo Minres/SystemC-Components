@@ -177,7 +177,7 @@ template <typename T, unsigned B> CONSTEXPR T signextend(const typename std::mak
  */
 template <unsigned int BIT, unsigned int WIDTH, typename T> inline constexpr typename std::make_signed<T>::type signed_bit_sub(T v) {
 #if __cplusplus < 201402L
-    return ((v << (sizeof(T) * 8 - bit - width)) >> (sizeof(T) * 8 - width));
+    return static_cast<typename std::make_signed<T>::type>(v << (sizeof(T) * 8 - BIT - WIDTH)) >> (sizeof(T) * 8 - WIDTH);
 #else
     typename std::make_signed<T>::type r = v << (sizeof(T) * 8 - BIT - WIDTH);
     typename std::make_signed<T>::type ret = (r >> (sizeof(T) * 8 - WIDTH));

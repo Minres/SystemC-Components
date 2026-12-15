@@ -10,6 +10,17 @@
 
 using lut_type = util::range_lut<int>;
 
+TEST_CASE("range_lut safely removes absent entries", "[range_lut][regression]") {
+    lut_type lut(-1);
+    REQUIRE_FALSE(lut.removeEntry(3));
+    lut.addEntry(1, 10, 5);
+    REQUIRE_FALSE(lut.removeEntry(3));
+    REQUIRE(lut.size() == 1);
+    REQUIRE(lut.getEntry(10) == 1);
+    REQUIRE(lut.removeEntry(1));
+    REQUIRE_FALSE(lut.removeEntry(1));
+}
+
 TEST_CASE("range_lut starts empty with a configurable null entry", "[range_lut]") {
     const lut_type lut(-1);
 

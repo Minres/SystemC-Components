@@ -38,38 +38,38 @@ template <typename T, uint64_t SIZE, unsigned PAGE_ADDR_BITS = 24> class sparse_
 public:
     static_assert(SIZE > 0, "sparse_array size must be greater than 0");
 
-    static constexpr uint64_t page_addr_mask = (1 << PAGE_ADDR_BITS) - 1;
+    static constexpr uint64_t PAGE_ADDR_MASK = (1ULL << PAGE_ADDR_BITS) - 1;
 
-    static constexpr uint64_t page_size = (1 << PAGE_ADDR_BITS);
+    static constexpr uint64_t PAGE_SIZE = (1ULL << PAGE_ADDR_BITS);
 
-    static constexpr uint64_t page_count = (SIZE + page_size - 1) / page_size;
+    static constexpr uint64_t PAGE_COUNT = (SIZE + PAGE_SIZE - 1) / PAGE_SIZE;
 
-    static constexpr uint64_t page_addr_width = PAGE_ADDR_BITS;
+    static constexpr uint64_t PAGE_ADDR_WIDTH = PAGE_ADDR_BITS;
 
-    using page_type = std::array<T, 1 << PAGE_ADDR_BITS>;
+    using page_type = std::array<T, PAGE_SIZE>;
     /**
      * the default constructor
      */
-    sparse_array() { arr.fill(nullptr); }
+    sparse_array() = default;
+
+    sparse_array(sparse_array const&) = delete;
+    sparse_array& operator=(sparse_array const&) = delete;
     /**
      * the destructor
      */
-    ~sparse_array() {
-        for(auto i : arr)
-            delete i;
-    }
+    ~sparse_array() = default;
     /**
      * element access operator
      *
      * @param addr address to access
      * @return the data type reference
      */
-    T& operator[](uint32_t addr) {
+    T& operator[](uint64_t addr) {
         assert(addr < SIZE);
-        T nr = addr >> PAGE_ADDR_BITS;
+        uint64_t nr = addr >> PAGE_ADDR_BITS;
         if(arr[nr] == nullptr)
-            arr[nr] = new page_type();
-        return arr[nr]->at(addr & page_addr_mask);
+            arr[nr].reset(new page_type());
+        return arr[nr]->at(addr & PAGE_ADDR_MASK);
     }
     /**
      * page fetch operator
@@ -78,9 +78,9 @@ public:
      * @return reference to page
      */
     page_type& operator()(uint64_t page_nr) {
-        assert(page_nr < page_count);
+        assert(page_nr < PAGE_COUNT);
         if(arr[page_nr] == nullptr)
-            arr.at(page_nr) = new page_type();
+            arr.at(page_nr).reset(new page_type());
         return *(arr[page_nr]);
     }
     /**
@@ -102,7 +102,7 @@ public:
     uint64_t size() { return SIZE; }
 
 protected:
-    std::array<page_type*, SIZE / (1 << PAGE_ADDR_BITS) + 1> arr;
+    std::array<std::unique_ptr<page_type>, PAGE_COUNT> arr{};
 };
 /**
  *  @brief a sparse array suitable for large sizes as specialization of the compile time fixed one
@@ -118,7 +118,7 @@ public:
 
     const uint64_t page_size;
 
-    const unsigned page_count;
+    const uint64_t page_count;
 
     const uint64_t page_addr_width;
 
@@ -126,34 +126,33 @@ public:
     /**
      * the default constructor
      */
-    sparse_array(uint64_t SIZE, unsigned PAGE_ADDR_BITS = 24)
-    : mem_size{SIZE}
-    , page_addr_mask{(1ULL << PAGE_ADDR_BITS) - 1}
-    , page_size{(1ULL << PAGE_ADDR_BITS)}
-    , page_count{(SIZE + page_size - 1) / page_size}
-    , page_addr_width{PAGE_ADDR_BITS}
-    , arr{SIZE / (1 << PAGE_ADDR_BITS) + 1} {
-        assert(SIZE > 0 && "sparse_array size must be greater than 0");
-        arr.fill(nullptr);
+    sparse_array(uint64_t size, unsigned page_addr_bits = 24)
+    : mem_size{size}
+    , page_addr_mask{(1ULL << page_addr_bits) - 1}
+    , page_size{(1ULL << page_addr_bits)}
+    , page_count{(size + page_size - 1) / page_size}
+    , page_addr_width{page_addr_bits}
+    , arr(page_count) {
+        assert(size > 0 && "sparse_array size must be greater than 0");
     }
+
+    sparse_array(sparse_array const&) = delete;
+    sparse_array& operator=(sparse_array const&) = delete;
     /**
      * the destructor
      */
-    ~sparse_array() {
-        for(auto i : arr)
-            delete i;
-    }
+    ~sparse_array() = default;
     /**
      * element access operator
      *
      * @param addr address to access
      * @return the data type reference
      */
-    T& operator[](uint32_t addr) {
+    T& operator[](uint64_t addr) {
         assert(addr < mem_size);
-        T nr = addr >> page_addr_width;
+        uint64_t nr = addr >> page_addr_width;
         if(arr[nr] == nullptr)
-            arr[nr] = new page_type();
+            arr[nr].reset(new page_type(page_size));
         return arr[nr]->at(addr & page_addr_mask);
     }
     /**
@@ -162,10 +161,10 @@ public:
      * @param page_nr the page number ot fetch
      * @return reference to page
      */
-    page_type& operator()(uint32_t page_nr) {
+    page_type& operator()(uint64_t page_nr) {
         assert(page_nr < page_count);
         if(arr[page_nr] == nullptr)
-            arr.at(page_nr) = new page_type(page_size);
+            arr.at(page_nr).reset(new page_type(page_size));
         return *(arr[page_nr]);
     }
     /**
@@ -174,9 +173,9 @@ public:
      * @param addr the address to check
      * @return true if the page is allocated
      */
-    bool is_allocated(uint32_t addr) {
+    bool is_allocated(uint64_t addr) {
         assert(addr < mem_size);
-        T nr = addr >> page_addr_width;
+        uint64_t nr = addr >> page_addr_width;
         return arr.at(nr) != nullptr;
     }
     /**
@@ -187,7 +186,7 @@ public:
     uint64_t size() { return mem_size; }
 
 protected:
-    std::vector<page_type*> arr;
+    std::vector<std::unique_ptr<page_type>> arr;
 };
 
 } // namespace util
