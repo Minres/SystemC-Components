@@ -14,6 +14,7 @@ set(LIB_SOURCES
     cxs/cxs_tlm.cpp
     eth/eth_tlm.cpp
     bp/pe/bp_initiator.cpp
+    clip/clip_tlm.cpp
 )
 if(CMAKE_CXX_STANDARD GREATER_EQUAL 17)
     list(APPEND LIB_SOURCES pci/pci.cpp pci/pci_message.cpp)
