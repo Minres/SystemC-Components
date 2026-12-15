@@ -27,6 +27,17 @@
 namespace clip {
 using namespace tlm::scc::scv;
 
+clip_initiator_b::clip_initiator_b(sc_core::sc_module_name const& nm, unsigned phitwidth)
+: sc_core::sc_module(nm)
+, phitwidth(phitwidth) {
+    fw_i(*this);
+#if IEEE_1666_SYSTEMC <= 201101L
+    SC_HAS_PROCESS(clip_initiator_b);
+#endif
+    SC_METHOD(process_peq);
+    sensitive << fw_peq.event();
+    dont_initialize();
+}
 void clip_initiator_b::transport(payload_type& payload, bool lt_transport) {
     assert(payload.has_mm() && "payload must have a memory manager");
     // align to clock edge
@@ -62,6 +73,20 @@ tlm::tlm_sync_enum clip_initiator_b::nb_transport_bw(payload_type& trans, phase_
 
 void clip_initiator_b::snoop_resp(payload_type& payload, bool sync) { SCCFATAL(SCMOD) << "unexpected snoop_resp() call"; }
 
+clip_target_b::clip_target_b(sc_core::sc_module_name const& nm, unsigned max_credits, unsigned phitwidth)
+: sc_core::sc_module(nm)
+, credit_avail("credit_avail", max_credits)
+, phitwidth(phitwidth)
+, handle_credit_return(max_credits > 0) {
+    bw_i(*this);
+    if(handle_credit_return) {
+#if IEEE_1666_SYSTEMC <= 201101L
+        SC_HAS_PROCESS(clip_target_b);
+#endif
+        SC_METHOD(process_crd);
+        sensitive << credit_avail.get_post_event();
+    }
+}
 unsigned clip_target_b::transport(payload_type& payload) {
     if(payload.get_command() == clip_cmd::CREDIT) {
         if(handle_credit_return) {
