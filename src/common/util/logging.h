@@ -311,7 +311,7 @@ struct DEFAULT {
 
 #ifndef CLOG
 #define NSCLOG(LEVEL, CATEGORY)                                                                                                            \
-    if(::logging::LEVEL <= LOGGER_IMPL(CATEGORY)::get_reporting_level() && LOG_OUTPUT_IMPL(CATEGORY)::stream())                             \
+    if(::logging::LEVEL <= LOGGER_IMPL(CATEGORY)::get_reporting_level() && LOG_OUTPUT_IMPL(CATEGORY)::stream())                            \
     LOGGER_IMPL(CATEGORY)().get(::logging::LEVEL, CATEGORY::name)
 #define CLOG(LEVEL, CATEGORY) NSCLOG(LEVEL, ::logging::CATEGORY)
 #endif
