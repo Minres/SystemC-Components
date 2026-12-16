@@ -16,27 +16,27 @@ factory::add<testbench<1024, 4>> tb1024_4;
 factory::add<testbench<1024, 15>> tb1024_15;
 factory::add<testbench<256, 0>> tb_manual;
 
-template <unsigned Width> clip_shared_ptr make_flit(unsigned index) {
+template <unsigned WIDTH> clip_shared_ptr make_flit(unsigned index) {
     clip_shared_ptr payload = clip_mm::get().allocate();
     payload->set_command(clip_cmd::FLIT);
     auto& data = payload->get_data();
-    data.resize(Width / 8);
+    data.resize(WIDTH / 8);
     for(unsigned i = 0; i < data.size(); ++i) {
         data[i] = static_cast<uint8_t>(index + i);
     }
     return payload;
 }
 
-template <unsigned Width, unsigned Credits> void run_scenario(unsigned count) {
-    CAPTURE(Width, Credits, count);
-    auto& dut = factory::get<testbench<Width, Credits>>();
+template <unsigned WIDTH, unsigned CREDITS> void run_scenario(unsigned count) {
+    CAPTURE(WIDTH, CREDITS, count);
+    auto& dut = factory::get<testbench<WIDTH, CREDITS>>();
     dut.received.clear();
     dut.arrival_times.clear();
     // Submit off the clock boundary to exercise alignment as well as queuing.
     sc_core::sc_start(sc_core::sc_time(125, sc_core::SC_PS));
     std::vector<std::vector<uint8_t>> expected_data;
     for(unsigned i = 0; i < count; ++i) {
-        auto payload = make_flit<Width>(i);
+        auto payload = make_flit<WIDTH>(i);
         expected_data.push_back(payload->get_data());
         dut.tx.fw_i->transport(*payload);
         if(count == 1) {
@@ -62,10 +62,10 @@ template <unsigned Width, unsigned Credits> void run_scenario(unsigned count) {
     REQUIRE(sc_core::sc_report_handler::get_count(sc_core::SC_WARNING) == 0);
 }
 
-template <unsigned Width> void run_credits(unsigned count) {
-    run_scenario<Width, 1>(count);
-    run_scenario<Width, 4>(count);
-    run_scenario<Width, 15>(count);
+template <unsigned WIDTH> void run_credits(unsigned count) {
+    run_scenario<WIDTH, 1>(count);
+    run_scenario<WIDTH, 4>(count);
+    run_scenario<WIDTH, 15>(count);
 }
 
 TEST_CASE("clip-single-flit", "[CLIP][tlm-level]") {

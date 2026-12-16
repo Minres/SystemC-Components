@@ -6,10 +6,10 @@
 
 namespace clip {
 
-template <unsigned Width, unsigned Credits> struct testbench : sc_core::sc_module, tlm::scc::pe::intor_fw_nb_t<clip_payload> {
+template <unsigned WIDTH, unsigned CREDITS> struct testbench : sc_core::sc_module, tlm::scc::pe::intor_fw_nb_t<clip_payload> {
     sc_core::sc_signal<sc_core::sc_time> clk{"clk", sc_core::sc_time(1, sc_core::SC_NS)};
-    clip_initiator<Width> tx{"tx"};
-    clip_target<Width> rx{"rx", Credits};
+    clip_initiator<WIDTH> tx{"tx"};
+    clip_target<WIDTH> rx{"rx", CREDITS};
     std::vector<clip_shared_ptr> received;
     std::vector<sc_core::sc_time> arrival_times;
 
