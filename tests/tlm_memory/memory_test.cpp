@@ -182,7 +182,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         for(uint64_t addr = 0; addr < 1024; addr += sizeof(uint64_t)) {
             prepare_trans(gp, tlm::TLM_WRITE_COMMAND, addr, 123456789ULL);
             dut.isck->b_transport(gp, t);
-            delete gp.get_data_ptr();
+            delete[] gp.get_data_ptr();
             sc_start(dut.clk.read());
         }
         gp.set_extension<tlm::scc::tlm_id_extension>(nullptr);
@@ -195,7 +195,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         uint64_t res;
         memcpy(&res, gp.get_data_ptr(), sizeof(uint64_t));
         REQUIRE(res == 123456789ULL);
-        delete gp.get_data_ptr();
+        delete[] gp.get_data_ptr();
     }
     sc_start(dut.clk.read());
     {
@@ -219,7 +219,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         uint64_t res;
         memcpy(&res, gp.get_data_ptr(), sizeof(uint64_t));
         REQUIRE(res == 0xf8f9fafbfcfdfeffULL);
-        delete gp.get_data_ptr();
+        delete[] gp.get_data_ptr();
     }
     sc_start(dut.clk.read());
     {
@@ -230,7 +230,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         uint64_t res;
         memcpy(&res, gp.get_data_ptr(), sizeof(uint64_t));
         REQUIRE(res == 0x78797a7b7c7d7e7fULL);
-        delete gp.get_data_ptr();
+        delete[] gp.get_data_ptr();
     }
     sc_start(dut.clk.read());
     {
@@ -254,7 +254,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         uint64_t res;
         memcpy(&res, gp.get_data_ptr(), sizeof(uint64_t));
         REQUIRE(res == 123456789ULL);
-        delete gp.get_data_ptr();
+        delete[] gp.get_data_ptr();
     }
     sc_start(dut.clk.read());
     {
@@ -265,7 +265,7 @@ TEST_CASE("simple_read_write_with_host_memory-map", "[memory][tlm-level]") {
         uint64_t res;
         memcpy(&res, gp.get_data_ptr(), sizeof(uint64_t));
         REQUIRE(res == 123456789ULL);
-        delete gp.get_data_ptr();
+        delete[] gp.get_data_ptr();
     }
     sc_start(dut.clk.read());
 }
