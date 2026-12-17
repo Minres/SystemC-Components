@@ -3304,8 +3304,20 @@ template <typename T> class scv_extensions<T*> : public scv_extension_rw<T*> {
 public:
     // (can only be used with pointer to a single object)
     // (cannot only be used with pointer to an array)
-    scv_extensions() {}
-    virtual ~scv_extensions() {}
+    scv_extensions() = default;
+    scv_extensions(const scv_extensions& rhs)
+    : scv_extension_rw<T*>(rhs) {
+        if(rhs._own_typed_ptr) {
+            this->_ptr = nullptr;
+            _set_ptr();
+        } else {
+            this->_typed_ptr = rhs._typed_ptr;
+        }
+    }
+    virtual ~scv_extensions() {
+        if(_own_typed_ptr)
+            delete _typed_ptr;
+    }
 
 public:
     scv_extensions<T>& operator*();
@@ -3458,8 +3470,12 @@ template <typename T> const scv_extensions<T>* scv_extensions<T*>::operator->() 
 }
 
 template <typename T> scv_extensions<T*>& scv_extensions<T*>::operator=(const scv_extensions<T*>& rhs) {
+    if(this == &rhs)
+        return *this;
     *this->_get_instance() = *rhs._instance;
-    if(rhs._ptr->is_dynamic()) {
+    if(rhs._ptr && rhs._ptr->is_dynamic()) {
+        if(this->_own_typed_ptr)
+            delete this->_typed_ptr;
         // share the same extension until the object disapear
         // (in practise (but slow), probably need to register
         // a deletion callback.
@@ -3475,6 +3491,8 @@ template <typename T> scv_extensions<T*>& scv_extensions<T*>::operator=(const sc
 template <typename T> scv_extensions<T*>& scv_extensions<T*>::operator=(scv_extensions<T>* rhs) {
     *this->_get_instance() = rhs->_instance;
     if(rhs->is_dynamic()) {
+        if(this->_own_typed_ptr)
+            delete this->_typed_ptr;
         // share the same extension until the object disapear
         // (in practise (but slow), probably need to register
         // a deletion callback.
