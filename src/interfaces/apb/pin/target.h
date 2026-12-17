@@ -17,6 +17,7 @@
 #ifndef _BUS_APB_PIN_TARGET_H_
 #define _BUS_APB_PIN_TARGET_H_
 
+#include "tlm/scc/tlm_gp_shared.h"
 #include <apb/apb_tlm.h>
 #include <cci_configuration>
 #include <scc/peq.h>
@@ -120,9 +121,7 @@ template <unsigned DATA_WIDTH, unsigned ADDR_WIDTH> void target<DATA_WIDTH, ADDR
                 wait(PSELx_i.value_changed_event());
             SCCDEBUG(SCMOD) << "Starting APB setup phase";
             unsigned length = DATA_WIDTH / 8;
-            auto trans = tlm::scc::tlm_mm<>::get().allocate<apb::apb_extension>(length);
-            tlm::scc::tlm_gp_mm::add_data_ptr(length, trans, true);
-            trans->acquire();
+            tlm::scc::tlm_gp_shared_ptr trans = tlm::scc::tlm_mm<>::get().allocate<apb::apb_extension>(length, true);
             trans->set_streaming_width(length);
             trans->set_address(PADDR_i.read());
             auto* ext = trans->get_extension<apb_extension>();

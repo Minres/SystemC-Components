@@ -164,7 +164,7 @@ protected:
     void end_of_elaboration() override;
     void end_of_simulation() override;
 #ifdef HAS_SCV
-    scv_tr_db* txdb;
+    scv_tr_db* txdb{nullptr};
 #else
     scv_tr::scv_tr_db* txdb{nullptr};
 #endif
@@ -176,7 +176,7 @@ protected:
 private:
     void init_tx_db(file_type type, std::string const&& name);
     void init_cci_handles();
-    bool owned{false};
+    void (*close_trace_file)(sc_core::sc_trace_file*){nullptr};
 };
 
 } /* namespace scc */

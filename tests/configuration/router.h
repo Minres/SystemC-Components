@@ -36,6 +36,8 @@
 
 #include <cci_configuration>
 #include <iomanip>
+#include <memory>
+#include <scc/report.h>
 #include <sstream>
 #include <tlm>
 #include <vector>
@@ -50,8 +52,8 @@
 SC_MODULE(router) {
 public:
     // Declare tlm multi-passthrough sockets for target and initiator modules
-    tlm_utils::multi_passthrough_target_socket<router, 32> Router_target;
-    tlm_utils::multi_passthrough_initiator_socket<router, 32> Router_initiator;
+    tlm_utils::multi_passthrough_target_socket<router, 32> router_target;
+    tlm_utils::multi_passthrough_initiator_socket<router, 32> router_initiator;
 
     /**
      *  @fn     router
@@ -59,17 +61,16 @@ public:
      *  @return void
      */
     SC_CTOR(router)
-    : Router_target("Router_target")
-    , Router_initiator("Router_initiator")
+    : router_target("router_target")
+    , router_initiator("router_initiator")
     , r_initiators("r_initiators", 0)
     , r_targets("r_targets", 0)
     , addr_limit("addr_max", 64)
-    , m_broker(cci::cci_get_broker())
-    , addrSize(0) {
+    , m_broker(cci::cci_get_broker()) {
         SCCINFO(SCMOD) << "[ROUTER C_TOR] ----- [ROUTER CONSTRUCTOR BEGINS HERE] ------";
 
         // Register b_transport
-        Router_target.register_b_transport(this, &router::b_transport);
+        router_target.register_b_transport(this, &router::b_transport);
     }
 
     /**
@@ -77,13 +78,13 @@ public:
      *  @brief  The router table information is filled in during this function
      *  @return void
      */
-    void before_end_of_elaboration(void) {
+    void before_end_of_elaboration(void) override {
         SCCINFO(SCMOD) << "[ROUTER in beoe] : Number of initiator(s) : " << r_initiators.get_cci_value().to_json();
         SCCINFO(SCMOD) << "[ROUTER in beoe] : Number of target(s) : " << r_targets.get_value();
         SCCINFO(SCMOD) << "[ROUTER in beoe] : Maximum Addressable Limit of the router : " << addr_limit.get_value();
 
-        char targetName[10]; ///< Holds router table's fields' names
-        addrSize = (unsigned int)(addr_limit.get_value() / r_targets);
+        char target_name[10]; ///< Holds router table's fields' names
+        addr_size = (unsigned int)(addr_limit.get_value() / r_targets);
 
         // Printing the Router Table contents
         SCCINFO(SCMOD) << "============= ROUTER TABLE INFORMATION ==============";
@@ -94,20 +95,21 @@ public:
         // Sets the contents of the routing table with (default) values
         // calculated within 'beoe' phase
         for(int i = 0; i < r_targets; i++) {
-            snprintf(targetName, sizeof(targetName), "r_index_%d", i);
-            r_target_index.push_back(new cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>(targetName, i));
+            snprintf(target_name, sizeof(target_name), "r_index_%d", i);
+            r_target_index.push_back(std::make_unique<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>(target_name, i));
 
-            snprintf(targetName, sizeof(targetName), "r_sa_%d", i);
-            r_addr_start.push_back(new cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>(targetName, (i * addrSize)));
+            snprintf(target_name, sizeof(target_name), "r_sa_%d", i);
+            r_addr_start.push_back(std::make_unique<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>(target_name, (i * addr_size)));
 
-            snprintf(targetName, sizeof(targetName), "r_ea_%d", i);
-            r_addr_end.push_back(new cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>(targetName, ((i + 1) * addrSize - 1)));
+            snprintf(target_name, sizeof(target_name), "r_ea_%d", i);
+            r_addr_end.push_back(
+                std::make_unique<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>(target_name, ((i + 1) * addr_size - 1)));
         }
 
         for(int i = 0; i < r_targets; i++) {
-            snprintf(stringName, sizeof(stringName), "top_module_inst.target_%d.s_base_addr", i);
+            snprintf(string_name, sizeof(string_name), "top_module_inst.target_%d.s_base_addr", i);
 
-            base_handle = m_broker.get_param_handle(stringName);
+            base_handle = m_broker.get_param_handle(string_name);
             if(!base_handle.is_valid()) {
                 sc_assert(!"target Base Address Handle returned is NULL");
             }
@@ -121,7 +123,7 @@ public:
     }
 
     // Blocking transport implementation of the router
-    void b_transport(int i_, tlm::tlm_generic_payload& trans, sc_core::sc_time& delay) {
+    void b_transport(int i, tlm::tlm_generic_payload& trans, sc_core::sc_time& delay) {
         wait(delay);
 
         delay = sc_core::SC_ZERO_TIME;
@@ -140,7 +142,7 @@ public:
                 SCCINFO(SCMOD) << "Index         = " << (r_target_index[i])->get_value();
                 SCCINFO(SCMOD) << "Start addres  = " << std::hex << (r_addr_start[i]->get_value());
                 SCCINFO(SCMOD) << "End   Address = " << std::hex << (r_addr_end[i]->get_value());
-                Router_initiator[(r_target_index[i])->get_value()]->b_transport(trans, delay);
+                router_initiator[(r_target_index[i])->get_value()]->b_transport(trans, delay);
                 break;
             }
         }
@@ -155,9 +157,9 @@ private:
     cci::cci_broker_handle m_broker;                                 ///< CCI configuration broker handle
 
     /// Router Table contents holding targets related information
-    std::vector<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>*> r_target_index; ///< Router table target index
-    std::vector<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>*> r_addr_start;   ///< Router table start address
-    std::vector<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>*> r_addr_end;     ///< Router table end address
+    std::vector<std::unique_ptr<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>> r_target_index; ///< Router table target index
+    std::vector<std::unique_ptr<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>> r_addr_start;   ///< Router table start address
+    std::vector<std::unique_ptr<cci::cci_param<unsigned int, cci::CCI_IMMUTABLE_PARAM>>> r_addr_end;     ///< Router table end address
 
     cci::cci_param_handle base_handle; ///< CCI base parameter handle for target base address
 
@@ -166,14 +168,14 @@ private:
      *  @brief  end of elaboration function to lock structural param
      *  @return void
      */
-    void end_of_elaboration() {
+    void end_of_elaboration() override {
         r_initiators.lock();
         r_targets.lock();
     }
 
-    int addrSize;
-    char stringName[50];
+    int addr_size{0};
+    char string_name[50];
 };
-    // router
+// router
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_ROUTER_H_

@@ -1,6 +1,7 @@
 
 #include "testbench.h"
 #include <factory.h>
+#include <nonstd/span.h>
 #include <tlm/scc/tlm_gp_shared.h>
 #undef CHECK
 #include <array>
@@ -11,21 +12,12 @@ using namespace sc_core;
 namespace scc {
 factory::add<testbench> tb;
 
-template <typename T> void prepare_trans(tlm::tlm_generic_payload& trans, tlm::tlm_command cmd, uint64_t addr, T val) {
-    unsigned len = cmd == tlm::TLM_IGNORE_COMMAND ? 0 : sizeof(val);
-    unsigned char* data = len ? new unsigned char[len] : nullptr;
-    if(cmd == tlm::TLM_WRITE_COMMAND) {
-        memcpy(data, &val, len);
-        trans.set_command(cmd);
-    }
-    if(cmd == tlm::TLM_READ_COMMAND) {
-        memset(data, 0, len);
-        trans.set_command(tlm::TLM_READ_COMMAND);
-    }
+void prepare_trans(tlm::tlm_generic_payload& trans, tlm::tlm_command cmd, uint64_t addr, nonstd::span<uint8_t> data) {
+    trans.set_command(cmd);
     trans.set_address(addr);
-    trans.set_data_ptr(data);
-    trans.set_data_length(len);
-    trans.set_streaming_width(len);
+    trans.set_data_ptr(data.data());
+    trans.set_data_length(data.size());
+    trans.set_streaming_width(data.size());
     trans.set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
 }
 
@@ -73,26 +65,23 @@ TEST_CASE("scattered_access", "[memory][tlm-level]") {
     auto f = [&dut](uint64_t addr) {
         sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
 
+        std::array<uint8_t, 16> init_data{};
         tlm::tlm_generic_payload init;
-        prepare_trans(init, tlm::TLM_WRITE_COMMAND, addr, 16);
-        for(size_t i = 0; i < 16; ++i)
-            *(init.get_data_ptr() + i) = 0;
+        prepare_trans(init, tlm::TLM_WRITE_COMMAND, addr, init_data);
         dut.mem3.handle_operation(init, delay);
 
         std::array<uint8_t, 4> write_data{{0xAAu, 0xBBu, 0xCC, 0xDD}};
         std::array<uint8_t, 4> be_data{{0xFFu, 0x00u, 0xFF, 0x00}};
         tlm::tlm_generic_payload write;
-        prepare_trans(write, tlm::TLM_WRITE_COMMAND, addr, 4);
-        std::copy(write_data.begin(), write_data.end(), write.get_data_ptr());
+        prepare_trans(write, tlm::TLM_WRITE_COMMAND, addr, write_data);
         write.set_byte_enable_length(be_data.size());
         write.set_byte_enable_ptr(be_data.data());
         dut.mem3.handle_operation(write, delay);
 
         std::array<uint8_t, 4> read_buf{{0xEEu, 0x00u, 0x00u, 0xEEu}};
         tlm::tlm_generic_payload read;
-        prepare_trans(read, tlm::TLM_READ_COMMAND, addr, 4);
+        prepare_trans(read, tlm::TLM_READ_COMMAND, addr, read_buf);
         dut.mem3.handle_operation(read, delay);
-        std::copy(read.get_data_ptr(), read.get_data_ptr() + read.get_data_length(), read_buf.begin());
 
         REQUIRE(read_buf[0] == write_data[0]);
         REQUIRE(read_buf[1] == 0x00u);
@@ -100,8 +89,8 @@ TEST_CASE("scattered_access", "[memory][tlm-level]") {
         REQUIRE(read_buf[3] == 0x00u);
     };
     f(0x100);
-    const uint64_t kPageSize = dut.mem3.getPageSize();
-    f(kPageSize - 2);
+    const uint64_t k_page_size = dut.mem3.getPageSize();
+    f(k_page_size - 2);
 }
 
 TEST_CASE("dmi_high_range_wrap_regression", "[memory][tlm-level]") {
@@ -119,13 +108,13 @@ TEST_CASE("dmi_high_range_wrap_regression", "[memory][tlm-level]") {
 
 TEST_CASE("page_boundary_check", "[memory][tlm-level]") {
     auto& dut = factory::get<testbench>();
-    const uint64_t kPageSize = dut.mem3.getPageSize();
+    const uint64_t k_page_size = dut.mem3.getPageSize();
 
     std::array<uint8_t, 2> write_data{{0xAAu, 0xBBu}};
     tlm::tlm_generic_payload write;
     sc_core::sc_time delay = sc_core::SC_ZERO_TIME;
     write.set_command(tlm::TLM_WRITE_COMMAND);
-    write.set_address(kPageSize - 1); // straddles page boundary
+    write.set_address(k_page_size - 1); // straddles page boundary
     write.set_data_length(write_data.size());
     write.set_streaming_width(write_data.size());
     write.set_data_ptr(write_data.data());
@@ -134,7 +123,7 @@ TEST_CASE("page_boundary_check", "[memory][tlm-level]") {
     std::array<uint8_t, 4> read_buf{{0xEEu, 0x00u, 0x00u, 0xEEu}};
     tlm::tlm_generic_payload read;
     read.set_command(tlm::TLM_READ_COMMAND);
-    read.set_address(kPageSize - 1);
+    read.set_address(k_page_size - 1);
     read.set_data_length(write_data.size());
     read.set_streaming_width(write_data.size());
     read.set_data_ptr(read_buf.data() + 1); // leave guard bytes at both ends

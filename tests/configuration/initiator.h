@@ -44,7 +44,7 @@
  */
 SC_MODULE(initiator) {
 public:
-    int data;
+    int data{0};
 
     tlm_utils::simple_initiator_socket<initiator, 32> initiator_socket; ///< Instance of TLM2 simple initiator socket
 
@@ -54,8 +54,7 @@ public:
      *  @return void
      */
     SC_CTOR(initiator)
-    : data(0)
-    , initiator_socket("initiator_socket")
+    : initiator_socket("initiator_socket")
     , initiator_ID("initiator_ID", "initiator_default") {
         SCCINFO(SCMOD) << "[" << initiator_ID.get_value() << " C_TOR] ------- [INITIATOR CONSTRUCTOR BEGINS HERE] --------";
 
@@ -69,7 +68,7 @@ public:
      *  @return void
      */
     void run_initiator(void) {
-        tlm::tlm_generic_payload* trans = new tlm::tlm_generic_payload;
+        auto* trans = &transaction;
 
         int i = 0;
 
@@ -125,6 +124,7 @@ public:
     }
 
 private:
+    tlm::tlm_generic_payload transaction;
     cci::cci_param<std::string, cci::CCI_MUTABLE_PARAM>
         initiator_ID; ///< Elab Time Param for assigning initiator ID (initialized by top_module)
     /**
@@ -132,8 +132,8 @@ private:
      *  @brief  end of elaboration function to lock structural param
      *  @return void
      */
-    void end_of_elaboration() { initiator_ID.lock(); }
+    void end_of_elaboration() override { initiator_ID.lock(); }
 };
-    // initiator
+// initiator
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_INITIATOR_H_
