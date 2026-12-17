@@ -59,7 +59,7 @@ install(EXPORT ${PROJECT_NAME}-targets
     NAMESPACE scc::
 )
 
-foreach(dir IN ITEMS ahb apb axi cxs obi ocp spi tilelink pci)
+foreach(dir IN ITEMS ahb apb axi clip cxs obi ocp spi tilelink pci)
     install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${dir} COMPONENT busses
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR} # target directory
         FILES_MATCHING # install only matched files

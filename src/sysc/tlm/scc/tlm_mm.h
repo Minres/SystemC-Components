@@ -98,7 +98,7 @@ struct tlm_gp_mm_v : public tlm_gp_mm {
 
     friend tlm_gp_mm;
 
-    ~tlm_gp_mm_v() override { delete data_ptr; }
+    ~tlm_gp_mm_v() override { delete[] data_ptr; }
 
 protected:
     tlm_gp_mm_v(size_t sz)
@@ -173,7 +173,10 @@ template <typename EXT> struct tlm_ext_mm : public EXT {
 
     ~tlm_ext_mm() = default;
 
-    void free() override { util::pool_allocator<sizeof(tlm_ext_mm<EXT>)>::get().free(this); }
+    void free() override {
+        this->~tlm_ext_mm<EXT>();
+        util::pool_allocator<sizeof(tlm_ext_mm<EXT>)>::get().free(this);
+    }
 
     EXT* clone() const override { return create(*this); }
 
@@ -186,7 +189,9 @@ protected:
     tlm_ext_mm(ARGS... args)
     : EXT(args...) {}
 };
-template <typename TYPES> struct tlm_mm_traits { using mm_if_type = tlm::tlm_mm_interface; };
+template <typename TYPES> struct tlm_mm_traits {
+    using mm_if_type = tlm::tlm_mm_interface;
+};
 /**
  * @class tlm_mm
  * @brief a tlm memory manager

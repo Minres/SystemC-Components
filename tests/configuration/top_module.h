@@ -33,6 +33,7 @@
 
 #include <cci_configuration>
 #include <fmt/core.h>
+#include <memory>
 #include <scc/report.h>
 #include <sstream>
 #include <tlm>
@@ -76,9 +77,9 @@ public:
         m_broker.lock_preset_value("top_module_inst.RouterInstance.r_targets");
 
         // Declaring and defining router module
-        char routerName[15] = "RouterInstance";
-        SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating Router : " << routerName;
-        routerInstance = new router(routerName);
+        char router_name[15] = "RouterInstance";
+        SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating Router : " << router_name;
+        router_instance = std::make_unique<router>(router_name);
 
         // Top_Module begins construction of the model hierarchy from here
         // ----------------------------------------------------------------
@@ -92,86 +93,85 @@ public:
 
         /// Creating instances of initiator(s)
         for(int i = 0; i < n_initiators; i++) {
-            auto initiatorName = fmt::format("initiator_{}", i);
-            SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating initiator : " << initiatorName;
+            auto initiator_name = fmt::format("initiator_{}", i);
+            SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating initiator : " << initiator_name;
 
-            auto paramName = fmt::format("{}.{}.initiator_ID", name(), initiatorName);
-            auto quotedInitiatorName = fmt::format("\"initiator_{}\"", i);
-            m_broker.set_preset_cci_value(paramName, cci::cci_value::from_json(quotedInitiatorName));
-            initiatorList.push_back(new initiator(initiatorName.c_str()));
+            auto param_name = fmt::format("{}.{}.initiator_ID", name(), initiator_name);
+            auto quotedinitiator_name = fmt::format("\"initiator_{}\"", i);
+            m_broker.set_preset_cci_value(param_name, cci::cci_value::from_json(quotedinitiator_name));
+            initiator_list.push_back(new initiator(initiator_name.c_str()));
 
             //     Binding of initiator to Router
-            SCCINFO(SCMOD) << "[TOP MODULE C_TOR] : Binding Router_Initiator to " << initiatorName;
-            initiatorList[i]->initiator_socket.bind(routerInstance->Router_target);
+            SCCINFO(SCMOD) << "[TOP MODULE C_TOR] : Binding Router_Initiator to " << initiator_name;
+            initiator_list[i]->initiator_socket.bind(router_instance->router_target);
         }
 
         // Defining target size
-        targetSize = 128;
+        target_size = 128;
 
         // Creating instances of target(s)
         for(int i = 0; i < n_targets; i++) {
-            auto targetName = fmt::format("target_{}", i);
-            SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating target : " << targetName;
+            auto target_name = fmt::format("target_{}", i);
+            SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Creating target : " << target_name;
 
-            auto paramName0 = fmt::format("{}.{}.initiator_ID", name(), targetName);
-            auto quotedTargetName = fmt::format("\"target_{}\"", i);
+            auto param_name0 = fmt::format("{}.{}.initiator_ID", name(), target_name);
             cci::cci_value v;
-            v.set(targetName);
-            m_broker.set_preset_cci_value(paramName0, v);
+            v.set(target_name);
+            m_broker.set_preset_cci_value(param_name0, v);
 
             // Set preset value for maximum target size(memory)
-            auto paramName1 = fmt::format("{}.{}.initiator_ID", name(), targetName);
+            auto param_name1 = fmt::format("{}.{}.initiator_ID", name(), target_name);
             ss.clear();
             ss.str("");
-            ss << targetSize;
+            ss << target_size;
 
-            m_broker.set_preset_cci_value(paramName1, cci::cci_value::from_json(ss.str()));
-            targetList.push_back(new target(targetName.c_str()));
+            m_broker.set_preset_cci_value(param_name1, cci::cci_value::from_json(ss.str()));
+            target_list.push_back(new target(target_name.c_str()));
 
             // Binding Router to target
-            SCCINFO(SCMOD) << "[TOP MODULE C_TOR] : Binding Router_Initiator to " << targetName;
-            routerInstance->Router_initiator.bind(targetList[i]->target_socket);
+            SCCINFO(SCMOD) << "[TOP MODULE C_TOR] : Binding Router_Initiator to " << target_name;
+            router_instance->router_initiator.bind(target_list[i]->target_socket);
         }
 
         // Try re-setting locked values for Router Table contents
         for(int i = 0; i < n_targets; i++) {
-            auto targetName = fmt::format("{}.RouterInstance.r_index_{}", name(), i);
+            auto target_name = fmt::format("{}.RouterInstance.r_index_{}", name(), i);
             ss.clear();
             ss.str("");
             ss << i;
 
             try {
                 SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Re-setting fields of target_" << i;
-                m_broker.set_preset_cci_value(targetName, cci::cci_value::from_json(ss.str()));
+                m_broker.set_preset_cci_value(target_name, cci::cci_value::from_json(ss.str()));
             } catch(sc_core::sc_report const& exception) {
                 SCCINFO(SCMOD) << "[ROUTER : Caught] : " << exception.what() << " (expected)";
             }
 
-            targetName = fmt::format("{}.RouterInstance.r_sa_{}", name(), i);
+            target_name = fmt::format("{}.RouterInstance.r_sa_{}", name(), i);
             ss.clear();
             ss.str("");
-            ss << (i * targetSize);
+            ss << (i * target_size);
 
-            auto targetBaseAddr = fmt::format("{}.target_{}.s_base_addr", name(), i);
+            auto target_base_addr = fmt::format("{}.target_{}.s_base_addr", name(), i);
 
-            cci::cci_param_untyped_handle h = m_broker.get_param_handle(targetBaseAddr);
+            cci::cci_param_untyped_handle h = m_broker.get_param_handle(target_base_addr);
             h.set_cci_value(cci::cci_value::from_json(ss.str()));
 
             try {
                 SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Re-setting start addr of target_" << i;
-                m_broker.set_preset_cci_value(targetName, cci::cci_value::from_json(ss.str()));
+                m_broker.set_preset_cci_value(target_name, cci::cci_value::from_json(ss.str()));
             } catch(sc_core::sc_report const& exception) {
                 SCCINFO(SCMOD) << "[ROUTER : Caught] : " << exception.what();
             }
 
-            targetName = fmt::format("{}.RouterInstance.r_ea_{}", name(), i);
+            target_name = fmt::format("{}.RouterInstance.r_ea_{}", name(), i);
             ss.clear();
             ss.str("");
-            ss << ((i + 1) * targetSize - 1);
+            ss << ((i + 1) * target_size - 1);
 
             try {
                 SCCINFO(SCMOD) << "[TOP_MODULE C_TOR] : Re-setting end addr of target_" << i;
-                m_broker.set_preset_cci_value(targetName, cci::cci_value::from_json(ss.str()));
+                m_broker.set_preset_cci_value(target_name, cci::cci_value::from_json(ss.str()));
             } catch(sc_core::sc_report const& exception) {
                 SCCINFO(SCMOD) << "[ROUTER : Caught] : " << exception.what();
             }
@@ -183,19 +183,19 @@ public:
      *  @brief  The class destructor
      *  @return void
      */
-    ~top_module() {
-        if(!initiatorList.empty()) {
-            for(std::vector<initiator*>::iterator it = initiatorList.begin(); it != initiatorList.end(); ++it) {
-                delete(*it);
+    ~top_module() override {
+        if(!initiator_list.empty()) {
+            for(auto& it : initiator_list) {
+                delete(it);
             }
-            initiatorList.clear();
+            initiator_list.clear();
         }
 
-        if(!targetList.empty()) {
-            for(std::vector<target*>::iterator it = targetList.begin(); it != targetList.end(); ++it) {
-                delete(*it);
+        if(!target_list.empty()) {
+            for(auto& it : target_list) {
+                delete(it);
             }
-            targetList.clear();
+            target_list.clear();
         }
     }
 
@@ -206,15 +206,15 @@ private:
 
     cci::cci_broker_handle m_broker; ///< Configuration broker handle
 
-    router* routerInstance; ///< Declaration of a router pointer
+    std::unique_ptr<router> router_instance; ///< Declaration of a router pointer
 
     // STD::VECTORs for creating instances of initiator and target
-    std::vector<initiator*> initiatorList; ///< STD::VECTOR for initiators
-    std::vector<target*> targetList;       ///< STD::VECTOR for targets
+    std::vector<initiator*> initiator_list; ///< STD::VECTOR for initiators
+    std::vector<target*> target_list;       ///< STD::VECTOR for targets
 
-    int addrValue{0}; ///< Address Value
-    int targetSize;   ///< Maximum target Size (preset value)
-    int r_addr_max;   ///< Maximum Router Table's memory range
+    int addr_value{0}; ///< Address Value
+    int target_size;   ///< Maximum target Size (preset value)
+    int r_addr_max;    ///< Maximum Router Table's memory range
 };
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_TOP_MODULE_H_

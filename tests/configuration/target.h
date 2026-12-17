@@ -36,6 +36,7 @@
 #include <string>
 #include <tlm>
 #include <tlm_utils/simple_target_socket.h>
+#include <vector>
 
 /**
  *  @class  target
@@ -48,11 +49,11 @@ public:
 
     SC_CTOR(target)
     : target_socket("target_socket")
-    , target_ID("target_ID", "target_default")
+    , target_id("target_ID", "target_default")
     , s_base_addr("s_base_addr", 0)
     , s_size("s_size", 256) {
-        SCCINFO(SCMOD) << "[" << target_ID.get_value() << " C_TOR] ------- [TARGET CONSTRUCTOR BEGINS HERE] --------";
-        SCCINFO(SCMOD) << "[" << target_ID.get_value() << " C_TOR] : Base Address : " << s_base_addr.get_value();
+        SCCINFO(SCMOD) << "[" << target_id.get_value() << " C_TOR] ------- [TARGET CONSTRUCTOR BEGINS HERE] --------";
+        SCCINFO(SCMOD) << "[" << target_id.get_value() << " C_TOR] : Base Address : " << s_base_addr.get_value();
 
         // Register b_transport
         target_socket.register_b_transport(this, &target::b_transport);
@@ -60,10 +61,10 @@ public:
         write_latency = sc_core::sc_time(3, sc_core::SC_NS);
         read_latency = sc_core::sc_time(5, sc_core::SC_NS);
 
-        mem = new int[s_size.get_value()];
+        mem.resize(s_size.get_value());
 
         for(unsigned int i = 0; i < s_size.get_value(); i++)
-            mem[i] = 0xAABBCCDD | i;
+            mem[i] = static_cast<int>(0xAABBCCDD | i);
 
         // target's SC_THREAD declaration
         SC_THREAD(run_target);
@@ -125,7 +126,7 @@ public:
 
 private:
     cci::cci_param<std::string, cci::CCI_MUTABLE_PARAM>
-        target_ID; ///< Elaboration Time Param for assigning target ID (initialized by top_module)
+        target_id; ///< Elaboration Time Param for assigning target ID (initialized by top_module)
 
     cci::cci_param<int, cci::CCI_MUTABLE_PARAM> s_base_addr; ///< Mutable time param for setting target's base addr (initialized by router)
 
@@ -136,13 +137,13 @@ private:
      *  @brief  end of elaboration function to lock structural param
      *  @return void
      */
-    void end_of_elaboration() {
-        target_ID.lock();
+    void end_of_elaboration() override {
+        target_id.lock();
         s_base_addr.lock();
     }
 
-    int* mem;
+    std::vector<int> mem;
 };
-    // target
+// target
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_TARGET_H_

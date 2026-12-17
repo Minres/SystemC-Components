@@ -22,10 +22,8 @@
 
 #include "tracer.h"
 #include "report.h"
-#include "sc_vcd_trace.h"
 #include "scv/scv_tr_db.h"
 #include "utilities.h"
-#include <scc/sc_vcd_trace.h>
 #include <scc/trace.h>
 #ifdef HAS_SCV
 #include <scv.h>
@@ -51,8 +49,7 @@ static char const* const sig_trace_type_name = "scc_tracer.sig_trace_type";
 static char const* const close_db_in_eos_name = "scc_tracer.close_db_in_eos";
 
 tracer::tracer(std::string const&& name, file_type tx_type, file_type sig_type, sc_core::sc_object* top, sc_core::sc_module_name const& nm)
-: tracer_base(nm)
-, owned{sig_type != NONE} {
+: tracer_base(nm) {
     init_cci_handles();
     if(sig_type == ENABLE)
         sig_type = static_cast<file_type>(sig_trace_type_handle.get_cci_value().get<unsigned>());
@@ -60,15 +57,19 @@ tracer::tracer(std::string const&& name, file_type tx_type, file_type sig_type, 
         switch(sig_type) {
         default:
             trf = sc_create_vcd_trace_file(name.c_str());
+            close_trace_file = sc_close_vcd_trace_file;
             break;
         case PULL_VCD:
             trf = scc::create_vcd_pull_trace_file(name.c_str());
+            close_trace_file = scc::close_vcd_pull_trace_file;
             break;
         case PUSH_VCD:
             trf = scc::create_vcd_push_trace_file(name.c_str());
+            close_trace_file = scc::close_vcd_push_trace_file;
             break;
         case FST:
             trf = scc::create_fst_trace_file(name.c_str());
+            close_trace_file = scc::close_fst_trace_file;
             break;
         }
     }
@@ -90,8 +91,8 @@ tracer::tracer(std::string const&& name, file_type tx_type, sc_core::sc_trace_fi
 tracer::~tracer() {
     delete txdb;
     delete lwtr_db;
-    if(trf && owned)
-        scc_close_vcd_trace_file(trf);
+    if(trf && close_trace_file)
+        close_trace_file(trf);
 }
 
 void tracer::init_tx_db(file_type type, std::string const&& name) {
@@ -166,8 +167,8 @@ void tracer::end_of_simulation() {
         txdb = nullptr;
         delete lwtr_db;
         lwtr_db = nullptr;
-        if(trf && owned) {
-            scc_close_vcd_trace_file(trf);
+        if(trf && close_trace_file) {
+            close_trace_file(trf);
             trf = nullptr;
         }
     }

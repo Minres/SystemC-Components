@@ -122,10 +122,10 @@ private:
     unsigned buswidth;
     const std::string name;
     sc_core::sc_event retrigger;
+    sc_core::sc_event_or_list evt;
 
     void arbitrate() {
         sc_core::wait(sc_core::SC_ZERO_TIME);
-        sc_core::sc_event_or_list evt;
         for(auto& a : actors)
             evt |= a->que.event();
         evt |= retrigger;

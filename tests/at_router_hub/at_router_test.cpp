@@ -11,23 +11,26 @@
 #include <catch2/catch_all.hpp>
 #include <cstdint>
 #include <queue>
+#include <vector>
 
 using namespace sc_core;
 namespace scc {
 factory::add<testbench> tb;
 
-template <typename T> void prepare_trans(tlm::tlm_generic_payload& trans, tlm::tlm_command cmd, uint64_t addr, T val, unsigned len) {
-    unsigned char* data = len ? new unsigned char[len] : nullptr;
+template <typename T>
+void prepare_trans(tlm::tlm_generic_payload& trans, tlm::tlm_command cmd, uint64_t addr, T val, unsigned len,
+                   std::vector<unsigned char>& data) {
+    data.assign(len, 0);
     if(cmd == tlm::TLM_WRITE_COMMAND) {
-        memcpy(data, &val, len);
+        memcpy(data.data(), &val, std::min<size_t>(len, sizeof(val)));
         trans.set_command(cmd);
     }
     if(cmd == tlm::TLM_READ_COMMAND) {
-        memset(data, 0, len);
+        memset(data.data(), 0, len);
         trans.set_command(tlm::TLM_READ_COMMAND);
     }
     trans.set_address(addr);
-    trans.set_data_ptr(data);
+    trans.set_data_ptr(data.data());
     trans.set_data_length(len);
     trans.set_streaming_width(len);
     trans.set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
@@ -45,14 +48,14 @@ struct config {
 void execute(testbench& dut, std::queue<config>& jobs) {
     auto cfg = jobs.front();
     jobs.pop();
+    std::vector<unsigned char> data;
     tlm::tlm_generic_payload gp;
     for(auto i = 0u; i < 16; i++) {
-        prepare_trans(gp, tlm::TLM_WRITE_COMMAND, cfg.addr + i * cfg.len, 42u, cfg.len);
+        prepare_trans(gp, tlm::TLM_WRITE_COMMAND, cfg.addr + i * cfg.len, 42u, cfg.len, data);
         auto t = sc_core::SC_ZERO_TIME;
         dut.isck[cfg.socket_nr]->b_transport(gp, t);
         SCCDEBUG(dut.name()) << "Finished access to 0x" << std::hex << gp.get_address() << "!\n";
     }
-    delete[] gp.get_data_ptr();
 }
 
 TEST_CASE("at-router-hub 1-x-n", "[router][tlm-level]") {
