@@ -144,6 +144,5 @@ private:
 
     std::vector<int> mem;
 };
-// target
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_TARGET_H_
