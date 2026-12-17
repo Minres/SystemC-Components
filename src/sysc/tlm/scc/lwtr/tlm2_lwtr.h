@@ -352,15 +352,25 @@ private:
     }
 };
 
-template <unsigned BUSWIDTH = 32, typename TYPES = tlm::tlm_base_protocol_types, int N = 1,
-          sc_core::sc_port_policy POL = sc_core::SC_ONE_OR_MORE_BOUND>
-class tlm2_lwtr_recorder : public sc_core::sc_module, public tlm2_lwtr<TYPES> {
-public:
+namespace impl {
+template <unsigned BUSWIDTH, typename TYPES, int N, sc_core::sc_port_policy POL> struct tlm2_lwtr_sockets {
     tlm::tlm_target_socket<BUSWIDTH, TYPES, N, POL> ts{"ts"};
     tlm::tlm_initiator_socket<BUSWIDTH, TYPES, N, POL> is{"is"};
+};
+} // namespace impl
+
+template <unsigned BUSWIDTH = 32, typename TYPES = tlm::tlm_base_protocol_types, int N = 1,
+          sc_core::sc_port_policy POL = sc_core::SC_ONE_OR_MORE_BOUND>
+class tlm2_lwtr_recorder : public sc_core::sc_module, public impl::tlm2_lwtr_sockets<BUSWIDTH, TYPES, N, POL>, public tlm2_lwtr<TYPES> {
+    using sockets_type = impl::tlm2_lwtr_sockets<BUSWIDTH, TYPES, N, POL>;
+
+public:
+    using sockets_type::is;
+    using sockets_type::ts;
 
     tlm2_lwtr_recorder(sc_core::sc_module_name nm, bool recording_enabled = true, tx_db* tr_db = tx_db::get_default_db())
     : sc_core::sc_module(nm)
+    , sockets_type()
     , tlm2_lwtr<TYPES>(name(), is.get_base_port(), ts.get_base_port(), recording_enabled, tr_db) {
         is(*this);
         ts(*this);
