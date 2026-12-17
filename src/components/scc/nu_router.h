@@ -18,8 +18,8 @@
 #define _SYSC_MS_ROUTER_H_
 
 #include "at_router/nb_router.h"
-#include "cci/cfg/cci_param_typed.h"
 #include "router_types.h"
+#include <cci_configuration>
 #include <cstring>
 #include <fmt/format.h>
 #include <limits>

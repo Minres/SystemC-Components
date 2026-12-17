@@ -17,8 +17,8 @@
 #ifndef _SYSC_NB_ROUTER_NB_PIPE_H_
 #define _SYSC_NB_ROUTER_NB_PIPE_H_
 
-#include "cci/cfg/cci_param_typed.h"
 #include "types.h"
+#include <cci_configuration>
 #include <scc/peq.h>
 #include <scc/report.h>
 #include <scc/router_types.h>
