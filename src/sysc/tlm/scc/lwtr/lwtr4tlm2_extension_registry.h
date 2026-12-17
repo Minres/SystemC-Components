@@ -62,8 +62,6 @@ public:
     }
 
     void register_ext_rec(size_t id, lwtr4tlm2_extension_registry_if<TYPES>* ext) {
-        if(id == 0)
-            return;
         if(id >= ext_rec.size())
             ext_rec.resize(id + 1);
         if(ext_rec[id])
