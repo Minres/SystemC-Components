@@ -18,9 +18,7 @@
 #define _SYSC_REGISTER_H_
 
 #include <cstddef>
-#include <memory>
 
-#include "cci/cfg/cci_param_typed.h"
 #include "resetable.h"
 #include "resource_access_if.h"
 #include "scc/report.h"
@@ -36,7 +34,6 @@
 #endif
 #include <functional>
 #include <limits>
-#include <sstream>
 #include <type_traits>
 
 namespace scc {
