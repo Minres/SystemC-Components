@@ -176,6 +176,5 @@ private:
     int addr_size{0};
     char string_name[50];
 };
-// router
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_ROUTER_H_
