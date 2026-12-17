@@ -183,6 +183,8 @@ template <typename T> constexpr bool is_aligned(T addr, alignment a) { return ((
 
 // Preserve the textual configuration format of the extracted enum types.
 template <typename T> struct pcie_enum_cci_converter {
+    using type = T;
+
     static bool pack(cci::cci_value::reference dst, const T& value) {
         std::ostringstream os;
         os << value;
