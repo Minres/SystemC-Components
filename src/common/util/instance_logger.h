@@ -77,7 +77,7 @@ public:
         if(logger) {
             logger->log(level, CATEGORY::name, message, line, file);
         } else {
-            if(level <= _LOGGER(CATEGORY)::get_reporting_level() && _LOG_OUTPUT(CATEGORY)::stream())
+            if(level <= LOGGER_IMPL(CATEGORY)::get_reporting_level() && LOG_OUTPUT_IMPL(CATEGORY)::stream())
                 ::logging::Log<::logging::Output2FILE<CATEGORY>>().get(level, CATEGORY::name) << message;
         }
     }
