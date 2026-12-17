@@ -76,17 +76,17 @@ public:
                                            tlm::TLM_READ_COMMAND,  tlm::TLM_READ_COMMAND, tlm::TLM_WRITE_COMMAND, tlm::TLM_WRITE_COMMAND};
         while(1) {
             tlm::tlm_command cmd = cmds[(i >> 2) % 8];
-            // static_cast<tlm::tlm_command>(cmd_dist(rng));
+            // static_cst<tlm::tlm_command>(cmd_dist(rng));
 
             if(cmd == tlm::TLM_WRITE_COMMAND)
-                data = 0xFF000000 | i;
+                data = static_cast<int>(0xFF000000 | i);
 
             trans->set_command(cmd);
             trans->set_address(i);
             trans->set_data_ptr(reinterpret_cast<unsigned char*>(&data));
             trans->set_data_length(4);
             trans->set_streaming_width(4);
-            trans->set_byte_enable_ptr(0);
+            trans->set_byte_enable_ptr(nullptr);
             trans->set_dmi_allowed(false);
             trans->set_response_status(tlm::TLM_INCOMPLETE_RESPONSE);
             sc_core::sc_time delay = sc_core::sc_time(0, sc_core::SC_NS);
@@ -134,6 +134,5 @@ private:
      */
     void end_of_elaboration() override { initiator_ID.lock(); }
 };
-// initiator
 
 #endif // EXAMPLES_EX09_HIERARCHICAL_OVERRIDE_OF_PARAMETER_VALUES_INITIATOR_H_
