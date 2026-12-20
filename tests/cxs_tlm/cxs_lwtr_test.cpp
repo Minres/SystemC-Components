@@ -104,7 +104,7 @@ struct capture {
     }
 };
 
-TEST_CASE("CXS LWTR records blocking and bidirectional nonblocking transports", "[CXS][LWTR]") {
+TEST_CASE("cxs LWTR records blocking and bidirectional nonblocking transports", "[CXS][LWTR]") {
     auto& path = factory::get<recorder_bench>().enabled;
     using link = tlm::scc::lwtr::link_pred_ext;
     for(auto cmd : {cxs::CXS_CMD::FLIT, cxs::CXS_CMD::CREDIT, cxs::CXS_CMD::CRDRTN}) {
@@ -170,7 +170,7 @@ TEST_CASE("CXS LWTR records blocking and bidirectional nonblocking transports", 
     }
 }
 
-TEST_CASE("CXS LWTR bypasses disabled recording and debug transports", "[CXS][LWTR]") {
+TEST_CASE("cxs LWTR bypasses disabled recording and debug transports", "[CXS][LWTR]") {
     auto& dut = factory::get<recorder_bench>();
     for(auto* path : {&dut.disabled, &dut.no_db}) {
         capture recorded;
@@ -192,7 +192,7 @@ TEST_CASE("CXS LWTR bypasses disabled recording and debug transports", "[CXS][LW
     REQUIRE(recorded.begins == 0);
     REQUIRE(dut.enabled.debug_calls == 1);
 }
-TEST_CASE("CXS LWTR supports managed payload reuse and optional timing", "[CXS][LWTR]") {
+TEST_CASE("cxs LWTR supports managed payload reuse and optional timing", "[CXS][LWTR]") {
     auto& path = factory::get<recorder_bench>().enabled;
     path.result = tlm::TLM_COMPLETED;
     for(bool timed : {false, true}) {
