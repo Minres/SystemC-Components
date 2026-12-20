@@ -35,17 +35,19 @@ if(CMAKE_PROJECT_NAME STREQUAL "scc")
         # __sanitizer_finish_switch_fiber are undefined symbols."
         set(CMAKE_EXE_LINKER_FLAGS "-Wl,-U,_sc_main,-U,___sanitizer_start_switch_fiber,-U,___sanitizer_finish_switch_fiber" CACHE INTERNAL "" FORCE)
     endif(APPLE)
-    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-        add_compile_options($<$<CONFIG:Debug>:-fsanitize=address,undefined> $<$<CONFIG:Debug>:-fno-omit-frame-pointer>)
-        add_link_options($<$<CONFIG:Debug>:-fsanitize=address,undefined>)
-    endif()
 
     set(Boost_NO_BOOST_CMAKE ON) #  Don't do a find_package in config mode before searching for a regular boost install.
     option(ENABLE_CLANG_TIDY "Add clang-tidy automatically to builds" OFF)
+    option(ENABLE_SANITIZER "Enable address sanitizer" OFF)
     option(BUILD_SCC_LIB_ONLY "Build only the library (no examples, no tests)" OFF)
     option(INSTALL_DEPENDENCIES "Should dependencies be installed when installing SCC" OFF)
     option(NCSC_LINK_CHECK "If NCSC is used, check if the libraries veing built link in an example" OFF)
     set(CLANG_FORMAT_EXCLUDE_PATTERNS "third_party" "build" ".direnv" ".git" ".github" ".vscode")
+    if(ENABLE_SANITIZER AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+        add_link_options(-fsanitize=address,undefined)
+    endif()
+
     if(ENABLE_CLANG_FORMAT)
         find_package(ClangFormat)
     endif()
