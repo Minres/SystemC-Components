@@ -32,13 +32,21 @@ namespace util {
  * @brief bit field element
  *
  * BitFieldMember<>: Used internally by ADD_BITFIELD_MEMBER macro.
- * All members are public to simplify compliance with sections 9.0.7 and
- * 9.5.1 of the C++11 standard, thereby avoiding undefined behavior.
+ * The data member is public to simplify compliance with sections 9.0.7 and
+ * 9.5.1 of the C++11 standard. The operators reach the word through word(),
+ * never through `value`, see below.
  *
  */
 template <typename T, int Offset, int Bits> struct BitFieldMember {
+    // Layout only: gives the member the size of the word it overlays. Do not access it directly: the compiler may
+    // treat `value` of members of different BitFieldMember types as not aliasing and reuse a stale load.
     T value;
 
+private:
+    T& word() { return *reinterpret_cast<T*>(this); }
+    T word() const { return *reinterpret_cast<T const*>(this); }
+
+public:
     static_assert(Offset + Bits <= (int)sizeof(T) * 8, "Member exceeds bitfield boundaries");
     static_assert(Bits < (int)sizeof(T) * 8, "Can't fill entire bitfield with one member");
 
@@ -47,23 +55,23 @@ template <typename T, int Offset, int Bits> struct BitFieldMember {
     T maximum() const { return Maximum; }
     T one() const { return T(1) << Offset; }
 
-    operator T() const { return (value >> Offset) & Maximum; }
+    operator T() const { return (word() >> Offset) & Maximum; }
 
     BitFieldMember& operator=(T v) {
         assert(v <= Maximum); // v must fit inside the bitfield member
-        value = (value & ~Mask) | (v << Offset);
+        word() = (word() & ~Mask) | (v << Offset);
         return *this;
     }
 
     BitFieldMember& operator+=(T v) {
         assert(T(*this) + v <= Maximum); // result must fit inside the bitfield member
-        value += v << Offset;
+        word() += v << Offset;
         return *this;
     }
 
     BitFieldMember& operator-=(T v) {
         assert(T(*this) >= v); // result must not underflow
-        value -= v << Offset;
+        word() -= v << Offset;
         return *this;
     }
 
