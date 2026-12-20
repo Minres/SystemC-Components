@@ -14,11 +14,14 @@ logger = logging.getLogger(__name__)
 traces = []
 cfgs = []
 
-def load_lib(project_dir):
+def load_lib(project_dir, lib_dir=None):
     """
     Find and load SCC libs in PySysC.
-    :param project_dir: Toplevel project directory and root of the search tree.
+    :param project_dir: Toplevel project directory and root of the header search tree.
+    :param lib_dir: root of the library search tree.
     """
+    if(lib_dir is None):
+        lib_dir = project_dir
     if os.path.exists(os.path.join(project_dir, 'scc/')):
         logging.debug("Loading SC-Components build dir libs")
         pysysc.add_include_path(os.path.join(project_dir, 'scc/src/common'))
@@ -33,12 +36,12 @@ def load_lib(project_dir):
         pysysc.add_include_path(os.path.join(project_dir, 'include'))
     else:
         logging.fatal("could not identify SC-Components dir from "+project_dir)
-    pysysc.add_library('scc_util.h', 'libscc-util.so', project_dir)
-    pysysc.add_library('scv-tr.h', 'libscv-tr.so', project_dir)
-    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', project_dir)
-    pysysc.add_library('scc_bus_interfaces.h', 'libbusses.so', project_dir)
-    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', project_dir)
-    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', project_dir)
+    pysysc.add_library('scc_util.h', 'libscc-util.so', lib_dir)
+    pysysc.add_library('scv-tr.h', 'libscv-tr.so', lib_dir)
+    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', lib_dir)
+    pysysc.add_library('scc_bus_interfaces.h', 'libbusses.so', lib_dir)
+    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', lib_dir)
+    pysysc.add_library('scc_sysc.h', 'libscc-sysc.so', lib_dir)
     cppyy.include('scc_components.h')
     
     
