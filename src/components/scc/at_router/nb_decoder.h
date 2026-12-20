@@ -138,10 +138,10 @@ struct nb_decoder : public tlm::tlm_fw_nonblocking_transport_if<typename TYPES::
                 adjust_to_clock_edge(t);
                 sc_core::next_trigger(t);
                 SCCTRACE(name) << "next_trigger @+" << t;
-                return;
+            } else {
+                sc_core::next_trigger(retrigger);
+                SCCTRACE(name) << "next_trigger with retrigger";
             }
-            SCCTRACE(name) << "next_trigger with retrigger";
-            sc_core::next_trigger(retrigger);
             return;
         }
         SCCTRACE(name) << "next_trigger with que trigger";

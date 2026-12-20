@@ -180,9 +180,9 @@ using tl_memory = tickless_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true>>;
 template <unsigned long long SIZE, unsigned BUSWIDTH = LT, unsigned PAGE_ADDR_BITS = 24>
 using tc_memory = ticking_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true>>;
 template <unsigned long long SIZE, unsigned BUSWIDTH = LT, unsigned PAGE_ADDR_BITS = 24>
-using tl_memory_trc = tickless_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true, ::tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>;
+using tl_memory_lwtr = tickless_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true, ::tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>;
 template <unsigned long long SIZE, unsigned BUSWIDTH = LT, unsigned PAGE_ADDR_BITS = 24>
-using tc_memory_trc = ticking_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true, ::tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>;
+using tc_memory_lwtr = ticking_clock<memory<SIZE, BUSWIDTH, PAGE_ADDR_BITS, true, ::tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>>;
 
 template <unsigned long long SIZE, unsigned BUSWIDTH = LT>
 unsigned handle_operation(memory<SIZE, BUSWIDTH>&, tlm::tlm_generic_payload&, sc_core::sc_time& delay);

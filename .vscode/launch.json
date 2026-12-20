@@ -44,14 +44,15 @@
             "type": "gdb",
             "request": "launch",
             "name": "at router",
-            "program": "${workspaceFolder}/build/Debug/tests/at_router/at_router"
+            "program": "${workspaceFolder}/build/Debug/tests/at_router_crossbar/at_router_crossbar"
         },
         {
             "type": "cppdbg",
-            "name": "at router II",
+            "name": "at_router_crossbar with trace",
             "request": "launch",
             "cwd": "${workspaceFolder}",
-            "program": "${workspaceFolder}/build/Debug/tests/at_router/at_router",
+            "program": "${workspaceFolder}/build/Debug/tests/at_router_crossbar/at_router_crossbar",
+            "args": [],
             "environment": [
                 {
                     "name": "SCC_TEST_VERBOSE",

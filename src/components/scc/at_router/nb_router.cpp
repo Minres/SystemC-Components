@@ -14,8 +14,8 @@ create<tlm::tlm_base_protocol_types>(unsigned bus_width, unsigned igress_cnt, un
     rt->igress.init(igress_cnt);
     rt->egress.init(egress_cnt);
     // create the decoders and size the iport vector
-    rt->decoder.init(igress_cnt, [&decoder, &tranges, egress_cnt](char const* name, size_t) {
-        return new nb_decoder<tlm::tlm_base_protocol_types>(name, 0, egress_cnt, decoder, tranges);
+    rt->decoder.init(igress_cnt, [bus_width, &decoder, &tranges, egress_cnt](char const* name, size_t) {
+        return new nb_decoder<tlm::tlm_base_protocol_types>(name, bus_width, egress_cnt, decoder, tranges);
     });
     for(auto i = 0u; i < igress_cnt; ++i) {
         rt->decoder[i].tport.clk(rt->igress[i].clk);
@@ -25,8 +25,9 @@ create<tlm::tlm_base_protocol_types>(unsigned bus_width, unsigned igress_cnt, un
         rt->igress[i].set_width = rt->decoder[i].tport.set_width;
     }
     // create the arbiter and size the tport vector
-    rt->arbiter.init(egress_cnt,
-                     [igress_cnt](char const* name, size_t) { return new nb_arbiter<tlm::tlm_base_protocol_types>(name, 0, igress_cnt); });
+    rt->arbiter.init(egress_cnt, [bus_width, igress_cnt](char const* name, size_t) {
+        return new nb_arbiter<tlm::tlm_base_protocol_types>(name, bus_width, igress_cnt);
+    });
     for(auto i = 0u; i < egress_cnt; ++i) {
         rt->arbiter[i].iport.clk(rt->egress[i].clk);
         rt->arbiter[i].iport.fw(rt->egress[i].fw);

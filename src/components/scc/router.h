@@ -28,8 +28,8 @@
 #include <sysc/kernel/sc_spawn_options.h>
 #include <sysc/utils/sc_vector.h>
 #include <tlm/scc/initiator_mixin.h>
+#include <tlm/scc/lwtr/tlm_rec_target_socket.h>
 #include <tlm/scc/memory_map_collector.h>
-#include <tlm/scc/scv/tlm_rec_initiator_socket.h>
 #include <tlm/scc/scv/tlm_rec_target_socket.h>
 #include <tlm/scc/target_mixin.h>
 #include <tlm>
@@ -40,7 +40,7 @@ namespace scc {
  * @class router
  * @brief a TLM2.0 router for loosly-timed (LT) models
  *
- * It uses the tlm::scc::scv::tlm_rec_initiator_socket so that incoming and outgoing accesses can be traced using SCV
+ * It may use the recording target sockets to autmaticall trace all incoming transactions
  *
  * @tparam BUSWIDTH the width of the bus
  */
@@ -216,6 +216,9 @@ protected:
     std::unique_ptr<at_router::nb_router<>> rt;
 };
 
+template <unsigned BUSWIDTH = LT> using router_lwtr = scc::router<BUSWIDTH, tlm::scc::lwtr::tlm_rec_target_socket<BUSWIDTH>>;
+template <unsigned BUSWIDTH = LT> using router_scv = scc::router<BUSWIDTH, tlm::scc::scv::tlm_rec_target_socket<BUSWIDTH>>;
+
 template <unsigned BUSWIDTH, typename TARGET_SOCKET_TYPE>
 router<BUSWIDTH, TARGET_SOCKET_TYPE>::router(const sc_core::sc_module_name& nm, size_t slave_cnt, size_t master_cnt,
                                              bool check_overlap_on_add_target)
@@ -260,7 +263,7 @@ template <unsigned BUSWIDTH, typename TARGET_SOCKET_TYPE>
 void router<BUSWIDTH, TARGET_SOCKET_TYPE>::add_target_range(std::string name, uint64_t base, uint64_t size, bool remap) {
     auto it = target_name_lut.find(name);
 #ifndef NDEBUG
-#if(SYSTEMC_VERSION >= 20171012)
+#if (SYSTEMC_VERSION >= 20171012)
     if(it == target_name_lut.end()) {
         std::stringstream ss;
         ss << "No target index entry for '" << name << "' found ";
