@@ -167,9 +167,12 @@ protected:
 
     unsigned transport_dbg(payload_type&) override { return 0; }
 
+    void notify_crd();
+
     void process_crd();
 
     scc::ordered_semaphore credit_avail{"credit_avail", 0};
+    scc::peq<unsigned> crd_update;
     using nb_transport_bw_sig = tlm::tlm_sync_enum(payload_type&, phase_type&, sc_core::sc_time& t);
     util::delegate<nb_transport_bw_sig> nb_transport_bw;
     const unsigned phitwidth;

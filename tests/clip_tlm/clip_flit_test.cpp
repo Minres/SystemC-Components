@@ -104,9 +104,6 @@ TEST_CASE("clip-waits-for-credit", "[CLIP][tlm-level]") {
     REQUIRE(sc_core::sc_report_handler::get_count(sc_core::SC_WARNING) == 0);
 }
 
-} // namespace clip
-
-namespace clip {
 namespace {
 struct recording_testbench : sc_core::sc_module {
     ::lwtr::tx_db* previous_db{::lwtr::tx_db::get_default_db()};
@@ -171,7 +168,7 @@ TEST_CASE("clip-lwtr-recording", "[CLIP][LWTR]") {
         auto payload = make_flit<256>(i);
         dut.tx.fw_i->transport(*payload);
     }
-    sc_core::sc_start(16 * dut.clk.read());
+    sc_core::sc_start(20 * dut.clk.read());
     REQUIRE(dut.received.size() == 4);
     for(unsigned i = 0; i < 4; ++i) {
         REQUIRE(dut.received[i]->get_data() == make_flit<256>(i)->get_data());
