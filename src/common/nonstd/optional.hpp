@@ -68,17 +68,17 @@ using std::optional;
 #elif(defined(__GNUC__) && __GNUC__ < 8 && !defined(__clang__))
 #ifndef TL_GCC_LESS_8_TRIVIALLY_COPY_CONSTRUCTIBLE_MUTEX
 #define TL_GCC_LESS_8_TRIVIALLY_COPY_CONSTRUCTIBLE_MUTEX
-namespace nonstd {
+namespace tl {
 namespace detail {
 template <class T> struct is_trivially_copy_constructible : std::is_trivially_copy_constructible<T> {};
 #ifdef _GLIBCXX_VECTOR
 template <class T, class A> struct is_trivially_copy_constructible<std::vector<T, A>> : std::is_trivially_copy_constructible<T> {};
 #endif
 } // namespace detail
-} // namespace nonstd
+} // namespace tl
 #endif
 
-#define TL_OPTIONAL_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(T) nonstd::detail::is_trivially_copy_constructible<T>::value
+#define TL_OPTIONAL_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(T) tl::detail::is_trivially_copy_constructible<T>::value
 #define TL_OPTIONAL_IS_TRIVIALLY_COPY_ASSIGNABLE(T) std::is_trivially_copy_assignable<T>::value
 #define TL_OPTIONAL_IS_TRIVIALLY_DESTRUCTIBLE(T) std::is_trivially_destructible<T>::value
 #else
@@ -98,7 +98,7 @@ template <class T, class A> struct is_trivially_copy_constructible<std::vector<T
 #define TL_OPTIONAL_11_CONSTEXPR constexpr
 #endif
 
-namespace nonstd {
+namespace tl {
 #ifndef TL_MONOSTATE_INPLACE_MUTEX
 #define TL_MONOSTATE_INPLACE_MUTEX
 /// Used to represent an optional with no data; essentially a bool
@@ -236,12 +236,12 @@ struct is_nothrow_swappable
 template <class...> struct voider { using type = void; };
 template <class... Ts> using void_t = typename voider<Ts...>::type;
 
-// Trait for checking if a type is a nonstd::optional
+// Trait for checking if a type is a tl::optional
 template <class T> struct is_optional_impl : std::false_type {};
 template <class T> struct is_optional_impl<optional<T>> : std::true_type {};
 template <class T> using is_optional = is_optional_impl<decay_t<T>>;
 
-// Change void to nonstd::monostate
+// Change void to tl::monostate
 template <class U> using fixup_void = conditional_t<std::is_void<U>::value, monostate, U>;
 
 template <class F, class U, class = invoke_result_t<F, U>> using get_map_return = optional<fixup_void<invoke_result_t<F, U>>>;
@@ -1637,16 +1637,20 @@ private:
     T* m_value;
 }; // namespace tl
 
-} // namespace nonstd
+} // namespace tl
+
+namespace nonstd {
+using tl::optional;
+}
 
 namespace std {
 // TODO SFINAE
-template <class T> struct hash<nonstd::optional<T>> {
-    ::std::size_t operator()(const nonstd::optional<T>& o) const {
+template <class T> struct hash<tl::optional<T>> {
+    ::std::size_t operator()(const tl::optional<T>& o) const {
         if(!o.has_value())
             return 0;
 
-        return std::hash<nonstd::detail::remove_const_t<T>>()(*o);
+        return std::hash<tl::detail::remove_const_t<T>>()(*o);
     }
 };
 } // namespace std
