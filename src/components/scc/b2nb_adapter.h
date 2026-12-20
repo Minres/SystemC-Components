@@ -47,7 +47,7 @@ class b2nb_adapter : public sc_core::sc_module {
 public:
     using tlm_payload_type = typename TYPES::tlm_payload_type;
     using tlm_phase_type = typename TYPES::tlm_phase_type;
-    using target_socket_type = tlm::scc::target_mixin<tlm::tlm_target_socket<TBUSWIDTH, TYPES>>;
+    using target_socket_type = tlm::scc::target_mixin<SOCKET_TYPE>;
     using initiator_socket_type = tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<IBUSWIDTH, TYPES>>;
     /**
      * @brief The target socket for the adapter.
@@ -72,10 +72,13 @@ public:
             return isck->nb_transport_fw(trans, phase, t);
         });
         isck.register_nb_transport_bw([this](tlm_payload_type& trans, tlm_phase_type& phase, sc_core::sc_time& t) -> tlm::tlm_sync_enum {
+            auto old_t = t;
             auto res = tsck->nb_transport_bw(trans, phase, t);
-            const unsigned width = TBUSWIDTH ? TBUSWIDTH : 64u;
-            auto cycles = trans.is_read() ? (trans.get_data_length() * 8 + width - 1) / width : 1;
-            t = t + ((cycles * clock_period) - 1_ps);
+            if(res != tlm::TLM_ACCEPTED && t == old_t) { // upstream initiator did not add timing so we need to do so
+                const unsigned width = TBUSWIDTH ? TBUSWIDTH : 64u;
+                auto cycles = trans.is_read() ? (trans.get_data_length() * 8 + width - 1) / width : 1;
+                t = t + ((cycles * clock_period) - 1_ps);
+            }
             return res;
         });
         tsck.register_get_direct_mem_ptr(
@@ -104,6 +107,7 @@ protected:
 template <unsigned int TBUSWIDTH, unsigned int IBUSWIDTH = TBUSWIDTH, typename TYPES = tlm::tlm_base_protocol_types>
 using tl_b2nb_adapter = tickless_clock<b2nb_adapter<TBUSWIDTH, IBUSWIDTH, TYPES>>;
 template <unsigned int TBUSWIDTH, unsigned int IBUSWIDTH = TBUSWIDTH, typename TYPES = tlm::tlm_base_protocol_types>
-using tl_b2nb_adapter_trc = tickless_clock<b2nb_adapter<TBUSWIDTH, IBUSWIDTH, TYPES, ::tlm::scc::lwtr::tlm_rec_target_socket<TBUSWIDTH>>>;
+using tl_b2nb_adapter_lwtr =
+    tickless_clock<b2nb_adapter<TBUSWIDTH, IBUSWIDTH, TYPES, ::tlm::scc::lwtr::tlm_rec_target_socket<TBUSWIDTH, TYPES>>>;
 } // namespace scc
 #endif // _SCC_B2NB_ADAPTER_H_

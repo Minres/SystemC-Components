@@ -39,16 +39,16 @@ struct testbench : public sc_core::sc_module {
 
     tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<256>> isck_0{"isck_0"};
     tlm::scc::initiator_mixin<tlm::tlm_initiator_socket<64>> isck_1{"isck_1"};
-    scc::tl_b2nb_adapter_trc<256> b2nb0{"b2nb0"};
-    scc::tl_b2nb_adapter_trc<64> b2nb1{"b2nb1"};
+    scc::tl_b2nb_adapter_lwtr<256> b2nb0{"b2nb0"};
+    scc::tl_b2nb_adapter_lwtr<64> b2nb1{"b2nb1"};
     scc::nu_router router{"router", 4, 2};
-    scc::tl_memory_trc<1_kB, 64, 20> mem0{"mem0"};
-    scc::tl_memory_trc<1_kB, 32, 20> mem1{"mem1"};
-    scc::tl_memory_trc<1_kB, 64, 20> mem2{"mem2"};
-    scc::tl_memory_trc<1_kB, 128, 20> mem3{"mem3"};
+    scc::tl_memory_lwtr<1_kB, 64, 20> mem0{"mem0"};
+    scc::tl_memory_lwtr<1_kB, 32, 20> mem1{"mem1"};
+    scc::tl_memory_lwtr<1_kB, 64, 20> mem2{"mem2"};
+    scc::tl_memory_lwtr<1_kB, 128, 20> mem3{"mem3"};
 
     template <unsigned BUSWIDTH>
-    inline void configure_memory(scc::tl_memory_trc<1_kB, BUSWIDTH, 20>& m, sc_core::sc_signal<sc_core::sc_time>& clk) {
+    inline void configure_memory(scc::tl_memory_lwtr<1_kB, BUSWIDTH, 20>& m, sc_core::sc_signal<sc_core::sc_time>& clk) {
         m.clk_i(clk);
         m.rd_resp_delay.set_value(3);
         m.wr_resp_delay.set_value(5);
@@ -81,7 +81,7 @@ struct testbench : public sc_core::sc_module {
         b2nb1.clk_i(clk_100);
     }
 
-    void start_of_simulation() {
+    void start_of_simulation() override {
         clk_100 = 10_ns;
         clk_66 = 15_ns;
         clk_50 = 20_ns;

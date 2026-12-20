@@ -51,7 +51,7 @@ void execute(testbench& dut, std::queue<config>& jobs) {
     std::vector<unsigned char> data;
     tlm::tlm_generic_payload gp;
     for(auto i = 0u; i < 16; i++) {
-        prepare_trans(gp, tlm::TLM_WRITE_COMMAND, cfg.addr + i * cfg.len, 42u, cfg.len, data);
+        prepare_trans(gp, (i & 0x1) ? tlm::TLM_READ_COMMAND : tlm::TLM_WRITE_COMMAND, cfg.addr + i * cfg.len, 42u, cfg.len, data);
         auto t = sc_core::SC_ZERO_TIME;
         dut.isck[cfg.socket_nr]->b_transport(gp, t);
         SCCDEBUG(dut.name()) << "Finished access to 0x" << std::hex << gp.get_address() << "!\n";
@@ -78,7 +78,7 @@ TEST_CASE("at-router-xbar 1-x-n", "[router][tlm-level]") {
         all_terminated = std::all_of(processes.begin(), processes.end(), [](auto const& process) { return process.terminated(); });
     } while(!all_terminated && cycles < 10000);
     REQUIRE(all_terminated);
-    REQUIRE(cycles == 900);
+    REQUIRE(cycles == 440);
 }
 
 TEST_CASE("at-router-xbar m-x-1", "[router][tlm-level]") {
@@ -99,7 +99,7 @@ TEST_CASE("at-router-xbar m-x-1", "[router][tlm-level]") {
         all_terminated = std::all_of(processes.begin(), processes.end(), [](auto const& process) { return process.terminated(); });
     } while(!all_terminated && cycles < 1000);
     REQUIRE(all_terminated);
-    REQUIRE(cycles == 900);
+    REQUIRE(cycles == 260);
 }
 
 TEST_CASE("at-router-xbar m-x-n", "[router][tlm-level]") {
@@ -126,7 +126,7 @@ TEST_CASE("at-router-xbar m-x-n", "[router][tlm-level]") {
         all_terminated = std::all_of(processes.begin(), processes.end(), [](auto const& process) { return process.terminated(); });
     } while(!all_terminated && cycles < 1000);
     REQUIRE(all_terminated);
-    REQUIRE(cycles == 900);
+    REQUIRE(cycles == 460);
 }
 
 } // namespace scc
