@@ -17,10 +17,10 @@
 #ifndef SCC_PEQ_H
 #define SCC_PEQ_H
 
-#include <boost/optional.hpp>
 #include <deque>
 #include <limits>
 #include <map>
+#include <nonstd/optional.hpp>
 #include <systemc>
 
 /** \ingroup scc-sysc
@@ -115,19 +115,19 @@ template <class TYPE> struct peq : public sc_core::sc_object {
         m_event.notify(); // immediate notification
     }
     /**
-     * @fn boost::optional<TYPE> get_next()
+     * @fn nonstd::optional<TYPE> get_next()
      * @brief non-blocking get
      *
      * @return optional copy of the head element
      */
-    boost::optional<TYPE> get_next() {
+    nonstd::optional<TYPE> get_next() {
         if(m_scheduled_events.empty())
-            return boost::none;
+            return {};
         const auto& now = sc_core::sc_time_stamp();
         if(!m_scheduled_events.size() || m_scheduled_events.begin()->first > now) {
             if(m_scheduled_events.size())
                 m_event.notify(m_scheduled_events.begin()->first - now);
-            return boost::none;
+            return {};
         } else
             return get_entry();
     }
