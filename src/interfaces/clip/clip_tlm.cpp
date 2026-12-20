@@ -18,7 +18,10 @@
 #include "scc/report.h"
 #include "tlm/nw/tlm_network_sockets.h"
 #include <fmt/format.h>
+#include <limits>
 #include <sysc/kernel/sc_simcontext.h>
+#include <sysc/kernel/sc_spawn.h>
+#include <sysc/kernel/sc_spawn_options.h>
 #include <sysc/kernel/sc_time.h>
 #include <tlm/scc/scv/tlm_extension_recording_registry.h>
 #include <tlm/scc/tlm_id.h>
@@ -67,6 +70,9 @@ void clip_initiator_b::process_peq() {
 tlm::tlm_sync_enum clip_initiator_b::nb_transport_bw(payload_type& trans, phase_type& phase, sc_core::sc_time& t) {
     if(trans.get_command() == clip_cmd::CREDIT) {
         credit_received.post();
+        if(phase == tlm::nw::INDICATION)
+            phase = tlm::nw::RESPONSE;
+        t = clk_i.read() - 1_ps;
     }
     return tlm::TLM_COMPLETED;
 }
@@ -80,13 +86,17 @@ clip_target_b::clip_target_b(sc_core::sc_module_name const& nm, unsigned max_cre
 , handle_credit_return(max_credits > 0) {
     bw_i(*this);
     if(handle_credit_return) {
-#if IEEE_1666_SYSTEMC <= 201101L
+#if IEEE_1666_SYSTEMC < 202301L
         SC_HAS_PROCESS(clip_target_b);
 #endif
         SC_METHOD(process_crd);
         sensitive << credit_avail.get_post_event();
+        SC_METHOD(notify_crd);
+        sensitive << crd_update.event();
+        dont_initialize();
     }
 }
+
 unsigned clip_target_b::transport(payload_type& payload) {
     if(payload.get_command() == clip_cmd::CREDIT) {
         if(handle_credit_return) {
@@ -105,14 +115,24 @@ unsigned clip_target_b::transport(payload_type& payload) {
 tlm::tlm_sync_enum clip_target_b::nb_transport_fw(payload_type& trans, phase_type& phase, sc_core::sc_time& t) {
     if(phase == tlm::nw::REQUEST) {
         if(handle_credit_return)
-            credit_avail.post();
-        phase = tlm::nw::CONFIRM;
+            crd_update.notify(1, clk_i.read());
         fw_o->transport(trans);
+        phase = tlm::nw::CONFIRM;
+        t = clk_i.read() - 1_ps;
     } else {
         SCCFATAL(SCMOD) << "unexpected phase " << phase;
     }
     return tlm::TLM_COMPLETED;
 }
+void clip_target_b::notify_crd() {
+    auto val = crd_update.get_next();
+    if(val.has_value()) {
+        auto value = val.value();
+        for(auto i = 0u; i < value; ++i)
+            credit_avail.post();
+    }
+}
+
 void clip_target_b::process_crd() {
     if(credit_avail.trywait() >= 0) {
         payload_type payload;
