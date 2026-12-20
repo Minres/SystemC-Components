@@ -112,7 +112,7 @@ tlm_sync_enum tlm_signal<SIG, TYPES, N>::nb_transport_bw(payload_type& gp, phase
 
 template <typename SIG, typename TYPES, int N> void tlm_signal<SIG, TYPES, N>::que_cb() {
     while(auto oi = que.get_next())
-        value.write(oi.get());
+        value.write(oi.value());
 }
 } // namespace scc
 } // namespace tlm
