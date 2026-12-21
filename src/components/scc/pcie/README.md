@@ -6,9 +6,7 @@ Copyright 2026 MINRES Technologies GmbH
 # PCIe components
 
 This directory contains the PCI/PCIe host and device models and the supporting
-components needed by the `pcie_device.cpp` regression, extracted from VCML
-2026.10.30, revision `9438bae76e93aabf7b524abc23fc07e391c847a7`.
-The original copyright notices and Apache-2.0 license are retained in `LICENSE`.
+components extracted from VCML 2026.10.30, revision `9438bae76e93aabf7b524abc23fc07e391c847a7`.
 
 The extraction changes `vcml` to `scc`, include paths to `scc/pcie/...`, and
 `VCML_*` macros/constants to `SCC_PCIE_*`. The public PCI protocol headers are `pci/pci.h` and `pci/pci_ids.h`,
@@ -71,21 +69,17 @@ Link against `scc::pcie`, or the existing `scc::components` target, which includ
 it. C++17 is required. The build uses SystemC and SCC's reporting and utility
 facilitiess.
 
-The extracted GoogleTest regression is in `tests/pcie/pcie_device.cpp` in the SCC
-repository. Its clock/reset helpers live in `tests/pcie/generic` and build only
+The extracted GoogleTest regression is in `tests/pcie/pcie_test.cpp` in the SCC
+repository. Its clock/reset helpers live in `tests/pcie` and build only
 with the test executable. It covers configuration registers, capability discovery, BAR mapping/unmapping, MSI,
 MSI masking, MSI-X tables and pending bits, memory access, and DMI invalidation.
 It is enabled with SCC's tests (`BUILD_SCC_LIB_ONLY=OFF`):
 
 ```sh
 cmake -S . -B build -DBUILD_SCC_LIB_ONLY=OFF
-cmake --build build --target scc-pcie-device-test
-ctest --test-dir build/scc -R '^scc-pcie-device$' --output-on-failure
+cmake --build build --target pcie
+ctest --test-dir build/scc -R '^pcie:' --output-on-failure
 ```
-
-GoogleTest is found locally or fetched when the regression is enabled. Its
-source checkout can be supplied with
-`FETCHCONTENT_SOURCE_DIR_SCC_PCIE_GOOGLETEST`.
 
 The commands above assume SCC is a subdirectory of the enclosing project.
 For a standalone SCC build, use its build directory directly with CTest.
