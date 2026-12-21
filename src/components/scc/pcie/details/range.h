@@ -13,6 +13,7 @@
 #define SCC_PCIE_DETAILS_RANGE_H
 
 #include "types.h"
+#include <inttypes.h>
 #include <limits>
 #include <systemc>
 #include <tlm>
@@ -128,7 +129,7 @@ inline std::istream& operator>>(std::istream& is, scc::pcie::details::range& r) 
     std::string s;
     is >> s;
     std::uint64_t start = 0, end = 0;
-    if(sscanf(s.c_str(), "0x%llx..0x%llx", &start, &end) == 2) {
+    if(sscanf(s.c_str(), "0x%" SCNuPTR "..0x%" SCNuPTR "", &start, &end) == 2) {
         r.start = start;
         r.end = end;
     } else
