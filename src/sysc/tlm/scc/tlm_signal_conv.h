@@ -57,7 +57,7 @@ private:
 
     void que_cb() {
         while(auto oi = que.get_next())
-            s_o.write(oi.get());
+            s_o.write(oi.value());
     }
     ::scc::peq<TYPE> que;
 };
