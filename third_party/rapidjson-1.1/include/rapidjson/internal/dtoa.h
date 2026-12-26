@@ -1,3 +1,4 @@
+// NOLINTBEGIN(clang-analyzer-*) -- Exclude vendored RapidJSON internals from caller analysis.
 // Tencent is pleased to support the open source community by making RapidJSON available.
 // 
 // Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip.
@@ -247,3 +248,5 @@ RAPIDJSON_DIAG_POP
 RAPIDJSON_NAMESPACE_END
 
 #endif // RAPIDJSON_DTOA_
+
+// NOLINTEND(clang-analyzer-*)

@@ -26,13 +26,16 @@ namespace tlm {
 namespace scc {
 namespace lwtr {
 namespace {
-const std::array<std::string, 3> cmd2char{{"READ", "WRITE", "IGNORE"}};
-const std::array<std::string, 7> resp2char{
+// Preserve the existing, currently unused protocol-name tables.
+// NOLINTBEGIN(clang-diagnostic-unused-const-variable)
+constexpr std::array<const char*, 3> CMD2CHAR{{"READ", "WRITE", "IGNORE"}};
+constexpr std::array<const char*, 7> RESP2CHAR{
     {"OK", "INCOMPLETE", "GENERIC_ERROR", "ADDRESS_ERROR", "COMMAND_ERROR", "BURST_ERROR", "BYTE_ENABLE_ERROR"}};
-const std::array<std::string, 3> gp_option2char{{"MIN_PAYLOAD", "FULL_PAYLOAD", "FULL_PAYLOAD_ACCEPTED"}};
-const std::array<std::string, 5> phase2char{{"UNINITIALIZED_PHASE", "BEGIN_REQ", "END_REQ", "BEGIN_RESP", "END_RESP"}};
-const std::array<std::string, 4> dmi2char{{"DMI_ACCESS_NONE", "DMI_ACCESS_READ", "DMI_ACCESS_WRITE", "DMI_ACCESS_READ_WRITE"}};
-const std::array<std::string, 3> sync2char{{"ACCEPTED", "UPDATED", "COMPLETED"}};
+constexpr std::array<const char*, 3> GP_OPTION2CHAR{{"MIN_PAYLOAD", "FULL_PAYLOAD", "FULL_PAYLOAD_ACCEPTED"}};
+constexpr std::array<const char*, 5> PHASE2CHAR{{"UNINITIALIZED_PHASE", "BEGIN_REQ", "END_REQ", "BEGIN_RESP", "END_RESP"}};
+constexpr std::array<const char*, 4> DMI2CHAR{{"DMI_ACCESS_NONE", "DMI_ACCESS_READ", "DMI_ACCESS_WRITE", "DMI_ACCESS_READ_WRITE"}};
+constexpr std::array<const char*, 3> SYNC2CHAR{{"ACCEPTED", "UPDATED", "COMPLETED"}};
+// NOLINTEND(clang-diagnostic-unused-const-variable)
 
 } // namespace
 
@@ -53,6 +56,8 @@ bool register_extensions() {
     lwtr4tlm2_extension_registry<tlm::tlm_base_protocol_types>::inst().register_ext_rec(ext.ID, new tlm_id_ext_recording()); // NOLINT
     return true;                                                                                                             // NOLINT
 }
+// Registration must run before simulation to populate the extension recorders.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 bool registered = register_extensions();
 
 } // namespace lwtr

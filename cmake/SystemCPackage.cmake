@@ -62,13 +62,21 @@ int sc_main(int argc, char* argv[]) {
 }
             ")
             set(CMAKE_TRY_COMPILE_CONFIGURATION  ${CMAKE_BUILD_TYPE})
-            try_run(RUN_RESULT COMPILE_RESULT
-                "${CMAKE_BINARY_DIR}/test_run"
-                "${CMAKE_BINARY_DIR}/test_mylib.cpp"
-                LINK_LIBRARIES SystemC::systemc
-                COMPILE_OUTPUT_VARIABLE COMPILE_OUTPUT
-                RUN_OUTPUT_VARIABLE RUN_OUTPUT
-            )
+            block(PROPAGATE RUN_RESULT COMPILE_RESULT COMPILE_OUTPUT RUN_OUTPUT)
+                get_cmake_property(_systemc_probe_variables VARIABLES)
+                foreach(_variable IN LISTS _systemc_probe_variables)
+                    if(_variable MATCHES "^CMAKE_(CXX|EXE_LINKER)_FLAGS($|_)")
+                        set(${_variable} "")
+                    endif()
+                endforeach()
+                try_run(RUN_RESULT COMPILE_RESULT
+                    "${CMAKE_BINARY_DIR}/test_run"
+                    "${CMAKE_BINARY_DIR}/test_mylib.cpp"
+                    LINK_LIBRARIES SystemC::systemc
+                    COMPILE_OUTPUT_VARIABLE COMPILE_OUTPUT
+                    RUN_OUTPUT_VARIABLE RUN_OUTPUT
+                )
+            endblock()
             if(COMPILE_RESULT AND RUN_RESULT EQUAL 0)
                 # Normalize line endings (handle CRLF and LF)
                 string(REPLACE "\r\n" "\n" RUN_OUTPUT "${RUN_OUTPUT}")

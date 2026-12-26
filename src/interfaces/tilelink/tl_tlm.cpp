@@ -22,7 +22,7 @@
 
 namespace tilelink {
 namespace {
-const std::array<std::string, 3> cmd_str{"R", "W", "I"};
+constexpr std::array<char, 3> CMD_STR{{'R', 'W', 'I'}};
 }
 
 template <> const char* to_char<opcode_e>(opcode_e v) {
@@ -106,7 +106,7 @@ template <> const char* to_char<param_e>(param_e v) {
 }
 
 std::ostream& operator<<(std::ostream& os, const tlm::tlm_generic_payload& t) {
-    os << "CMD:" << cmd_str[t.get_command()] << ", "
+    os << "CMD:" << CMD_STR[t.get_command()] << ", "
        << "ADDR:0x" << std::hex << t.get_address() << ", TXLEN:0x" << t.get_data_length();
     if(auto e = t.get_extension<tilelink::tilelink_extension>()) {
         os << ", "
@@ -156,6 +156,8 @@ bool register_extensions() {
     tlm_extension_record_registry::get().register_ext_rec(ext.ID, util::make_unique<tlc_ext_record>());                            // NOLINT
     return true;                                                                                                                   // NOLINT
 }
+// Registration must run before simulation to populate the extension recorders.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 bool registered = register_extensions();
 } // namespace scv
 } // namespace tilelink

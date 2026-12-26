@@ -53,10 +53,13 @@ struct tlm_network_baseprotocol_types {
 /**
  * @brief Definition of the additional protocol phases.
  */
+// SystemC requires extended phases to register before simulation starts.
+// NOLINTBEGIN(bugprone-throwing-static-initialization)
 DECLARE_EXTENDED_PHASE(REQUEST);
 DECLARE_EXTENDED_PHASE(CONFIRM);
 DECLARE_EXTENDED_PHASE(INDICATION);
 DECLARE_EXTENDED_PHASE(RESPONSE);
+// NOLINTEND(bugprone-throwing-static-initialization)
 
 template <typename TYPES = tlm_network_baseprotocol_types>
 struct tlm_network_fw_transport_if : public virtual tlm::tlm_blocking_transport_if<typename TYPES::tlm_payload_type>,

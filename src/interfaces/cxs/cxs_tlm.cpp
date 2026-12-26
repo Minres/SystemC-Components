@@ -72,5 +72,7 @@ bool register_extensions() {
         tlm_extension_record_registry::get().register_ext_rec(ext.ID, util::make_unique<cxs_ext_record>()); // NOLINT
     return true;                                                                                            // NOLINT
 }
+// Registration must run before simulation to populate the extension recorders.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 bool registered = register_extensions();
 } // namespace cxs

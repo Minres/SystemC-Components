@@ -99,10 +99,10 @@ void sc_logic_7::scan(::std::istream& is) {
     *this = c;
 }
 
-const sc_logic_7 SC_LOGIC7_0(Log_0);
-const sc_logic_7 SC_LOGIC7_1(Log_1);
-const sc_logic_7 SC_LOGIC7_Z(Log_Z);
-const sc_logic_7 SC_LOGIC7_X(Log_X);
+constexpr sc_logic_7 SC_LOGIC7_0(Log_0);
+constexpr sc_logic_7 SC_LOGIC7_1(Log_1);
+constexpr sc_logic_7 SC_LOGIC7_Z(Log_Z);
+constexpr sc_logic_7 SC_LOGIC7_X(Log_X);
 
 } // namespace dt
 } // namespace scc

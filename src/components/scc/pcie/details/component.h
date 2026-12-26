@@ -25,7 +25,9 @@ public:
     sc_core::sc_in<sc_core::sc_time> clk;
     tlm::scc::tlm_signal_bool_in rst;
 
+#if IEEE_1666_SYSTEMC < 202301L
     SC_HAS_PROCESS(component);
+#endif
     explicit component(const sc_core::sc_module_name& name);
     const char* kind() const override { return "scc::pcie::details::component"; }
     virtual void reset() {}

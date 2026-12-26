@@ -102,10 +102,12 @@ public:
 
     using base_type::bind;
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     SCC_VIRT void bind(const in_if_type& interface) { sc_core::sc_port_base::bind(const_cast<in_if_type&>(interface)); }
 
     void bind(in_if_type& interface) SCC_OVERRIDE { this->bind(const_cast<const in_if_type&>(interface)); }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     void operator()(const in_if_type& interface) { this->bind(interface); }
 
     SCC_VIRT void bind(in_port_type& parent) { sc_core::sc_port_base::bind(parent); }
@@ -200,10 +202,12 @@ public:
 
     using base_type::bind;
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     SCC_VIRT void bind(const in_if_type& interface) { sc_port_base::bind(const_cast<in_if_type&>(interface)); }
 
     void bind(in_if_type& interface) SCC_OVERRIDE { this->bind(const_cast<const in_if_type&>(interface)); }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     void operator()(const in_if_type& interface) { this->bind(interface); }
 
     SCC_VIRT void bind(in_port_type& parent) { sc_port_base::bind(parent); }
@@ -299,10 +303,12 @@ public:
 
     using base_type::bind;
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     SCC_VIRT void bind(const in_if_type& interface) { sc_port_base::bind(const_cast<in_if_type&>(interface)); }
 
     void bind(in_if_type& interface) SCC_OVERRIDE { this->bind(const_cast<const in_if_type&>(interface)); }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     void operator()(const in_if_type& interface) { this->bind(interface); }
 
     SCC_VIRT void bind(in_port_type& parent) { sc_port_base::bind(parent); }
@@ -418,6 +424,7 @@ public:
         return *this;
     }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     this_type& operator=(const inout_port_type& port) {
         (*this)->write(port->read());
         return *this;
@@ -555,6 +562,7 @@ public:
         return *this;
     }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     this_type& operator=(const inout_port_type& port) {
         (*this)->write(port->read());
         return *this;
@@ -677,6 +685,7 @@ public:
         return *this;
     }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     this_type& operator=(const inout_port_type& port) {
         (*this)->write(port->read());
         return *this;
@@ -768,6 +777,7 @@ public:
         return *this;
     }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method) -- Preserve SystemC binding and value-assignment overloads.
     this_type& operator=(const inout_port_type& port) {
         (*this)->write(port->read());
         return *this;

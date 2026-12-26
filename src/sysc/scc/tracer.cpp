@@ -36,8 +36,12 @@
 #define SCVNS ::scv_tr::
 #endif
 #endif
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <lwtr/lwtr.h>
 #include <sstream>
 
@@ -106,7 +110,17 @@ void tracer::init_tx_db(file_type type, std::string const&& name) {
             break;
         case COMPRESSED: {
             auto* val = getenv("SCC_SCV_TR_COMPRESSION_LEVEL");
-            auto level = val ? atoi(val) : std::numeric_limits<unsigned>::max();
+            auto level = std::numeric_limits<unsigned>::max();
+            if(val) {
+                auto* first = val;
+                while(std::isspace(static_cast<unsigned char>(*first)))
+                    ++first;
+                char* end = nullptr;
+                errno = 0;
+                auto parsed = std::strtoul(first, &end, 10);
+                if(*first != '-' && end != first && *end == '\0' && errno == 0 && parsed <= std::numeric_limits<unsigned>::max())
+                    level = static_cast<unsigned>(parsed);
+            }
             switch(level) {
             case 0:
                 SCVNS scv_tr_plain_init();

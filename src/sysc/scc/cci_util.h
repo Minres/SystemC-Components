@@ -14,11 +14,12 @@
  * limitations under the License.
  *******************************************************************************/
 
-#ifndef _SYSC_SCC_CCI_UTIL_H_
-#define _SYSC_SCC_CCI_UTIL_H_
+#ifndef SYSC_SCC_CCI_UTIL_H
+#define SYSC_SCC_CCI_UTIL_H
 
 #include <boost/preprocessor.hpp>
 #include <cci_configuration>
+#include <unordered_map>
 
 #define DEFINE_ENUM_DECL_VAL(r, name, val) val // BOOST_PP_CAT(name, BOOST_PP_CAT(_, val))
 #define DEFINE_ENUM_VAL_STR(r, name, val) BOOST_PP_STRINGIZE(val)
@@ -138,7 +139,7 @@
         return lut;                                                                                                                        \
     }                                                                                                                                      \
     }                                                                                                                                      \
-    template <> struct cci_value_converter<ns_name ::name> {                                                                               \
+    template <> struct cci_value_converter<ns_name::name> {                                                                                \
         static inline bool pack(cci_value::reference dst, ns_name::name const& src) {                                                      \
             static const char* str_val[] = {BOOST_PP_SEQ_ENUM(BOOST_PP_SEQ_TRANSFORM(DEFINE_ENUM_VAL_STR, name, val_seq))};                \
             dst.set_string(str_val[static_cast<unsigned>(src)]);                                                                           \
@@ -158,4 +159,4 @@
     };                                                                                                                                     \
     }
 #endif
-#endif /* _SYSC_SCC_CCI_UTIL_H_ */
+#endif /* SYSC_SCC_CCI_UTIL_H */

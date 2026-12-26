@@ -457,6 +457,8 @@ template <std::size_t N, typename E, std::size_t S> constexpr auto get(span<E, S
 
 } // namespace TCB_SPAN_NAMESPACE_NAME
 
+// Standard tuple traits may be specialized for user-defined types.
+// NOLINTBEGIN(bugprone-std-namespace-modification)
 namespace std {
 
 template <typename ElementType, size_t Extent>
@@ -472,6 +474,7 @@ public:
 };
 
 } // end namespace std
+// NOLINTEND(bugprone-std-namespace-modification)
 
 #endif // TCB_SPAN_HPP_INCLUDED
 

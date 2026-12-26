@@ -6,9 +6,69 @@
 #include <catch2/catch_all.hpp>
 #include <factory.h>
 #include <scc/cci_param_restricted.h>
+#include <scc/mt19937_rng.h>
+#include <scc/report.h>
+#include <scc/sc_logic_7.h>
 #include <scc/utilities.h>
 #include <systemc>
 using namespace sc_core;
+
+TEST_CASE("logic constants support constant initialization", "[SCC][regression]") {
+    constexpr scc::dt::sc_logic_7 ZERO(scc::dt::Log_0);
+    constexpr scc::dt::sc_logic_7 ONE(scc::dt::Log_1);
+    constexpr scc::dt::sc_logic_7 HIGH_IMPEDANCE(scc::dt::Log_Z);
+    constexpr scc::dt::sc_logic_7 UNKNOWN(scc::dt::Log_X);
+    REQUIRE(ZERO == scc::dt::SC_LOGIC7_0);
+    REQUIRE(ONE == scc::dt::SC_LOGIC7_1);
+    REQUIRE(HIGH_IMPEDANCE == scc::dt::SC_LOGIC7_Z);
+    REQUIRE(UNKNOWN == scc::dt::SC_LOGIC7_X);
+}
+
+TEST_CASE("MT19937 reseeding repeats the random sequence", "[SCC][regression]") {
+    scc::MT19937::seed(12345);
+    std::array<uint64_t, 16> expected{};
+    for(auto& value : expected)
+        value = scc::MT19937::uniform();
+    scc::MT19937::seed(12345);
+    for(auto value : expected)
+        REQUIRE(scc::MT19937::uniform() == value);
+}
+
+TEST_CASE("log levels round trip through streams and CCI", "[SCC][logging]") {
+    for(int i = 0; i <= static_cast<int>(scc::log::TRACEALL); ++i) {
+        auto expected = static_cast<scc::log>(i);
+        std::stringstream stream;
+        stream << expected;
+        scc::log parsed = scc::log::NONE;
+        stream >> parsed;
+        REQUIRE(parsed == expected);
+
+        cci::cci_value value;
+        value.set_null();
+        REQUIRE(cci::cci_value_converter<scc::log>::pack(value, expected));
+        parsed = scc::log::NONE;
+        REQUIRE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+        REQUIRE(parsed == expected);
+    }
+}
+
+TEST_CASE("invalid log levels preserve the destination", "[SCC][logging]") {
+    for(auto name : {"", "info", "INVALID", "DBGTRACE"}) {
+        scc::log parsed = scc::log::WARNING;
+        std::stringstream stream(name);
+        REQUIRE_THROWS_AS(stream >> parsed, std::out_of_range);
+        REQUIRE(parsed == scc::log::WARNING);
+
+        cci::cci_value value;
+        value.set_string(name);
+        REQUIRE_FALSE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+        REQUIRE(parsed == scc::log::WARNING);
+    }
+    scc::log parsed = scc::log::WARNING;
+    cci::cci_value value(42);
+    REQUIRE_FALSE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+    REQUIRE(parsed == scc::log::WARNING);
+}
 
 struct top : public sc_core::sc_module {
     top()

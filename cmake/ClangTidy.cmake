@@ -29,7 +29,7 @@ function(scc_add_clang_tidy_fix_target)
     # One invocation avoids concurrent writes to shared headers. The subsequent
     # normal build enforces warnings-as-errors after available edits are applied.
     add_custom_target(${_target_name}
-        COMMAND "${CLANG_TIDY_EXE}" -p "${CMAKE_BINARY_DIR}" --fix "--warnings-as-errors=-*" ${_sources}
+        COMMAND ${DO_CLANG_TIDY} -p "${CMAKE_BINARY_DIR}" --fix "--warnings-as-errors=-*" ${_sources}
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Applying clang-tidy fixes to SCC library sources and included headers"
         VERBATIM

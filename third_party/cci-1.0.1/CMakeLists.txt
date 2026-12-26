@@ -16,7 +16,7 @@ add_library(cciapi
 if(USE_NCSC_SYSTEMC OR USE_CWR_SYSTEMC)
 	target_compile_definitions(cciapi PUBLIC SC_VERSION_CODE=200301)
 endif()
-target_include_directories(cciapi PUBLIC
+target_include_directories(cciapi SYSTEM PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}> # for headers when building
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # for client in install mode
 )

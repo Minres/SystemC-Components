@@ -58,8 +58,9 @@ void clip_initiator_b::process_peq() {
         auto payload = fw_peq.get();
         phase_type phase = tlm::nw::REQUEST;
         sc_core::sc_time t = sc_core::SC_ZERO_TIME;
-        [[maybe_unused]] auto ret = nb_transport_fw(*payload, phase, t);
+        auto ret = nb_transport_fw(*payload, phase, t);
         sc_assert((ret == tlm::TLM_UPDATED && phase == tlm::nw::CONFIRM) || ret == tlm::TLM_COMPLETED);
+        (void)ret;
         if(fw_peq.has_next())
             next_trigger(clk_i->read());
     } else {
@@ -104,8 +105,9 @@ unsigned clip_target_b::transport(payload_type& payload) {
         } else {
             phase_type phase = tlm::nw::INDICATION;
             sc_core::sc_time t = sc_core::SC_ZERO_TIME;
-            [[maybe_unused]] auto ret = nb_transport_bw(payload, phase, t);
+            auto ret = nb_transport_bw(payload, phase, t);
             sc_assert((ret == tlm::TLM_UPDATED && phase == tlm::nw::RESPONSE) || ret == tlm::TLM_COMPLETED);
+            (void)ret;
             return 1;
         }
     }
@@ -139,8 +141,9 @@ void clip_target_b::process_crd() {
         payload.set_command(clip_cmd::CREDIT);
         phase_type phase = tlm::nw::INDICATION;
         sc_core::sc_time t = sc_core::SC_ZERO_TIME;
-        [[maybe_unused]] auto ret = nb_transport_bw(payload, phase, t);
+        auto ret = nb_transport_bw(payload, phase, t);
         sc_assert((ret == tlm::TLM_UPDATED && phase == tlm::nw::RESPONSE) || ret == tlm::TLM_COMPLETED);
+        (void)ret;
         next_trigger(clk_i->read());
     } else {
         next_trigger(credit_avail.get_post_event());

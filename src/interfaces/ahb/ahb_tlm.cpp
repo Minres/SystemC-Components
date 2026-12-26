@@ -18,7 +18,7 @@
 
 namespace ahb {
 namespace {
-const std::array<std::string, 3> cmd_str{"R", "W", "I"};
+constexpr std::array<char, 3> CMD_STR{{'R', 'W', 'I'}};
 }
 template <> const char* to_char<burst_e>(burst_e v) {
     switch(v) {
@@ -59,7 +59,7 @@ template <> const char* to_char<resp_e>(resp_e v) {
 }
 
 std::ostream& operator<<(std::ostream& os, const tlm::tlm_generic_payload& t) {
-    os << "CMD:" << cmd_str[t.get_command()] << ", "
+    os << "CMD:" << CMD_STR[t.get_command()] << ", "
        << "ADDR:0x" << std::hex << t.get_address() << ", TXLEN:0x" << t.get_data_length();
     if(auto e = t.get_extension<ahb::ahb_extension>()) {
         os << ", "

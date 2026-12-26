@@ -1,5 +1,6 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier,bugprone-std-namespace-modification)
 // -- Preserve upstream/generated API and style.
+// std::hash specializations for user-defined optionals are valid customizations.
 
 ///
 // optional - An implementation of std::optional with extensions
@@ -1657,4 +1658,4 @@ template <class T> struct hash<tl::optional<T>> {
 
 #endif
 #endif
-// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier,bugprone-std-namespace-modification)
