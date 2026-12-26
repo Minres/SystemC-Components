@@ -1,5 +1,6 @@
-// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// NOLINTBEGIN(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier,bugprone-std-namespace-modification,bugprone-switch-missing-default-case,bugprone-branch-clone)
 // -- Preserve upstream/generated API and style. Copyright 2016-2018 by Martin Moene
+// Preserve generated dispatch and comparisons, and valid std::hash specializations.
 //
 // https://github.com/martinmoene/variant-lite
 //
@@ -2815,4 +2816,4 @@ struct hash<nonstd::variant<T0, T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T1
 
 #endif // NONSTD_VARIANT_LITE_HPP
 
-// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier)
+// NOLINTEND(readability-identifier-naming,modernize-*,performance-*,cppcoreguidelines-explicit-virtual-functions,bugprone-reserved-identifier,bugprone-std-namespace-modification,bugprone-switch-missing-default-case,bugprone-branch-clone)

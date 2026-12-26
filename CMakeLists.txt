@@ -70,6 +70,10 @@ if(ENABLE_CLANG_TIDY)
     if(CLANG_TIDY_EXE)
         message(STATUS "clang-tidy found: ${CLANG_TIDY_EXE}")
         set(DO_CLANG_TIDY "${CLANG_TIDY_EXE}" CACHE STRING "" FORCE)
+        if(CMAKE_CXX_STANDARD LESS 17)
+            # SCC_NODISCARD intentionally expands to nothing in C++14.
+            list(APPEND DO_CLANG_TIDY "--checks=-modernize-use-nodiscard")
+        endif()
         set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
     else()
         message(AUTHOR_WARNING "clang-tidy not found!")
@@ -122,6 +126,19 @@ if(USE_LATEST_ACCELLERA_SYSTEMC)
     # get_target_property(SystemC_INCLUDE_DIRS SystemC::systemc INTERFACE_INCLUDE_DIRECTORIES)
 else()
     include(SystemCPackage)
+endif()
+
+if(CMAKE_PROJECT_NAME STREQUAL "scc" AND ENABLE_SANITIZER AND CMAKE_CXX_STANDARD LESS 17 AND SC_VERSION_MAJOR EQUAL 2)
+    # SystemC 2.x QuickThreads does not preserve ASan fake stacks across coroutine switches.
+    # Keep ASan and UBSan enabled, but disable stack-use-after-return instrumentation.
+    add_compile_options(
+        $<$<COMPILE_LANG_AND_ID:CXX,GNU>:--param=asan-use-after-return=0>
+        $<$<COMPILE_LANG_AND_ID:CXX,Clang>:-fsanitize-address-use-after-return=never>
+    )
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND ENABLE_CLANG_TIDY AND CLANG_TIDY_EXE)
+        # Clang-tidy parses GCC's --param option but cannot use it.
+        list(APPEND DO_CLANG_TIDY "--extra-arg=-Wno-unused-command-line-argument")
+    endif()
 endif()
 
 include(CheckSymbolExists)
