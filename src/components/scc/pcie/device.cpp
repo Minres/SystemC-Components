@@ -579,7 +579,9 @@ void device::pci_declare_msi_cap(std::uint16_t msi_ctrl) {
     auto guard = scc::get_hierarchy_scope(this);
     SCC_PCIE_ERROR_ON(m_msi, "pci_cap_msi already declared");
     m_msi = new cap_msi("pci_cap_msi", msi_ctrl);
+#if IEEE_1666_SYSTEMC < 202301L
     SC_HAS_PROCESS(device);
+#endif
     SC_THREAD(msi_process);
 }
 
@@ -587,7 +589,9 @@ void device::pci_declare_msix_cap(std::uint32_t bar, std::size_t nvec, std::uint
     auto guard = scc::get_hierarchy_scope(this);
     SCC_PCIE_ERROR_ON(m_msix, "pci_cap_msix already declared");
     m_msix = new cap_msix("pci_cap_msix", bar, nvec, offset);
+#if IEEE_1666_SYSTEMC < 202301L
     SC_HAS_PROCESS(device);
+#endif
     SC_THREAD(msix_process);
 }
 
