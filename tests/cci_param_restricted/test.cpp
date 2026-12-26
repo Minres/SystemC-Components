@@ -6,9 +6,46 @@
 #include <catch2/catch_all.hpp>
 #include <factory.h>
 #include <scc/cci_param_restricted.h>
+#include <scc/report.h>
 #include <scc/utilities.h>
 #include <systemc>
 using namespace sc_core;
+
+TEST_CASE("log levels round trip through streams and CCI", "[SCC][logging]") {
+    for(int i = 0; i <= static_cast<int>(scc::log::TRACEALL); ++i) {
+        auto expected = static_cast<scc::log>(i);
+        std::stringstream stream;
+        stream << expected;
+        scc::log parsed = scc::log::NONE;
+        stream >> parsed;
+        REQUIRE(parsed == expected);
+
+        cci::cci_value value;
+        value.set_null();
+        REQUIRE(cci::cci_value_converter<scc::log>::pack(value, expected));
+        parsed = scc::log::NONE;
+        REQUIRE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+        REQUIRE(parsed == expected);
+    }
+}
+
+TEST_CASE("invalid log levels preserve the destination", "[SCC][logging]") {
+    for(auto name : {"", "info", "INVALID", "DBGTRACE"}) {
+        scc::log parsed = scc::log::WARNING;
+        std::stringstream stream(name);
+        REQUIRE_THROWS_AS(stream >> parsed, std::out_of_range);
+        REQUIRE(parsed == scc::log::WARNING);
+
+        cci::cci_value value;
+        value.set_string(name);
+        REQUIRE_FALSE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+        REQUIRE(parsed == scc::log::WARNING);
+    }
+    scc::log parsed = scc::log::WARNING;
+    cci::cci_value value(42);
+    REQUIRE_FALSE(cci::cci_value_converter<scc::log>::unpack(parsed, value));
+    REQUIRE(parsed == scc::log::WARNING);
+}
 
 struct top : public sc_core::sc_module {
     top()

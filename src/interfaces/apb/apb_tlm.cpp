@@ -20,10 +20,10 @@
 
 namespace apb {
 namespace {
-const std::array<std::string, 3> cmd_str{"R", "W", "I"};
+constexpr std::array<char, 3> CMD_STR{{'R', 'W', 'I'}};
 }
 std::ostream& operator<<(std::ostream& os, const tlm::tlm_generic_payload& t) {
-    os << "CMD:" << cmd_str[t.get_command()] << ", "
+    os << "CMD:" << CMD_STR[t.get_command()] << ", "
        << "ADDR:0x" << std::hex << t.get_address() << ", TXLEN:0x" << t.get_data_length();
     if(auto e = t.get_extension<apb::apb_extension>()) {
         os << ", "

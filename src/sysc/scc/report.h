@@ -23,11 +23,11 @@
 #include <iomanip>
 #include <iostream>
 #include <mutex>
+#include <nonstd/string_view.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <sysc/kernel/sc_time.h>
 #include <sysc/utils/sc_report.h>
-#include <unordered_map>
 #include <util/ities.h>
 
 #if defined(_MSC_VER) && defined(ERROR)
@@ -89,9 +89,15 @@ enum class log { NONE, FATAL, ERROR, WARNING, INFO, DEBUG, TRACE, TRACEALL, DBGT
 namespace {
 //! \brief array holding string representations of log levels
 static std::array<const char* const, 8> log_level_names = {{"NONE", "FATAL", "ERROR", "WARNING", "INFO", "DEBUG", "TRACE", "TRACEALL"}};
-static const std::unordered_map<std::string, scc::log> log_level_lut = {
-    {"NONE", scc::log::NONE}, {"FATAL", scc::log::FATAL}, {"ERROR", scc::log::ERROR}, {"WARNING", scc::log::WARNING},
-    {"INFO", scc::log::INFO}, {"DEBUG", scc::log::DEBUG}, {"TRACE", scc::log::TRACE}, {"TRACEALL", scc::log::TRACEALL}};
+inline bool try_as_log(nonstd::string_view name, scc::log& value) {
+    for(size_t i = 0; i < log_level_names.size(); ++i) {
+        if(name == log_level_names[i]) {
+            value = static_cast<scc::log>(i);
+            return true;
+        }
+    }
+    return false;
+}
 } // namespace
 /**
  * @fn log as_log(int)
@@ -116,10 +122,8 @@ inline log as_log(int log_level) {
 inline std::istream& operator>>(std::istream& is, log& val) {
     std::string buf;
     is >> buf;
-    auto it = scc::log_level_lut.find(buf);
-    if(it == std::end(scc::log_level_lut))
+    if(!try_as_log(nonstd::string_view(buf.data(), buf.size()), val))
         throw std::out_of_range(std::string("Illegal log level value: ") + buf);
-    val = it->second;
     return is;
 }
 /**
@@ -543,12 +547,8 @@ template <> inline bool cci_value_converter<scc::log>::unpack(scc::log& dst, cci
     // Highly defensive unpacker; probably could check less
     if(!src.is_string())
         return false;
-    auto it = scc::log_level_lut.find(src.get_string());
-    if(it != std::end(scc::log_level_lut)) {
-        dst = it->second;
-        return true;
-    }
-    return false;
+    auto name = src.get_string();
+    return scc::try_as_log(nonstd::string_view(name.c_str(), name.length()), dst);
 }
 } // namespace cci
 #endif /* SCC_REPORT_H */
