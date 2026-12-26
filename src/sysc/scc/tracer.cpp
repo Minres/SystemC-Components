@@ -36,13 +36,13 @@
 #define SCVNS ::scv_tr::
 #endif
 #endif
-#include <cerrno>
 #include <cctype>
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
-#include <lwtr/lwtr.h>
 #include <limits>
+#include <lwtr/lwtr.h>
 #include <sstream>
 
 using namespace sc_core;

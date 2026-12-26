@@ -112,14 +112,14 @@ struct Module {
     , parent(nullptr) {}
 };
 
-constexpr std::array<nonstd::string_view, 16> IGNORED_ENTITIES = {{
-    "tlm_initiator_socket", "sc_export", "sc_thread_process", "sc_signal", "sc_object", "sc_fifo", "sc_method_process", "sc_mutex",
-    "sc_vector", "sc_semaphore_ordered", "sc_variable", "sc_prim_channel", "tlm_signal", "tlm_fifo", "sc_register", "sc_buffer"}};
+constexpr std::array<nonstd::string_view, 16> IGNORED_ENTITIES = {
+    {"tlm_initiator_socket", "sc_export", "sc_thread_process", "sc_signal", "sc_object", "sc_fifo", "sc_method_process", "sc_mutex",
+     "sc_vector", "sc_semaphore_ordered", "sc_variable", "sc_prim_channel", "tlm_signal", "tlm_fifo", "sc_register", "sc_buffer"}};
 
 // NOLINTNEXTLINE(clang-diagnostic-unused-const-variable) -- Preserve the existing module-kind list.
-constexpr std::array<nonstd::string_view, 10> MODULE_ENTITIES = {{
-    "sc_module", "uvm::uvm_root", "uvm::uvm_test", "uvm::uvm_env", "uvm::uvm_component",
-    "uvm::uvm_agent", "uvm::uvm_monitor", "uvm::uvm_scoreboard", "uvm::uvm_driver", "uvm::uvm_sequencer"}};
+constexpr std::array<nonstd::string_view, 10> MODULE_ENTITIES = {{"sc_module", "uvm::uvm_root", "uvm::uvm_test", "uvm::uvm_env",
+                                                                  "uvm::uvm_component", "uvm::uvm_agent", "uvm::uvm_monitor",
+                                                                  "uvm::uvm_scoreboard", "uvm::uvm_driver", "uvm::uvm_sequencer"}};
 
 constexpr nonstd::string_view INDENT{"    "};
 std::string operator*(nonstd::string_view str, const unsigned int level) {
