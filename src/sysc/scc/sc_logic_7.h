@@ -57,7 +57,7 @@ private:
     static void invalid_value(char);
     static void invalid_value(int);
 
-    static sc_logic_7_value_t to_value(sc_logic_7_value_t v) {
+    static constexpr sc_logic_7_value_t to_value(sc_logic_7_value_t v) {
         if(v < Log_0 || v > Log_X) {
             invalid_value(v);
         }
@@ -106,7 +106,7 @@ public:
 
     sc_logic_7(const sc_logic_7& a) = default;
 
-    sc_logic_7(sc_logic_7_value_t v)
+    constexpr sc_logic_7(sc_logic_7_value_t v)
     : m_val(to_value(v)) {}
 
     explicit sc_logic_7(bool a)

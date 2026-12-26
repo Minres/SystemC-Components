@@ -20,11 +20,14 @@
 #include "hierarchy_dumper.h"
 #include "report.h"
 #include "tracer.h"
+#include <algorithm>
+#include <array>
 #include <deque>
 #include <fmt/format.h>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <nonstd/string_view.hpp>
 #include <rapidjson/istreamwrapper.h>
 #include <rapidjson/ostreamwrapper.h>
 #include <rapidjson/prettywriter.h>
@@ -109,29 +112,17 @@ struct Module {
     , parent(nullptr) {}
 };
 
-const std::unordered_set<std::string> ignored_entities = {"tlm_initiator_socket",
-                                                          "sc_export",
-                                                          "sc_thread_process",
-                                                          "sc_signal",
-                                                          "sc_object",
-                                                          "sc_fifo",
-                                                          "sc_method_process",
-                                                          "sc_mutex",
-                                                          "sc_vector",
-                                                          "sc_semaphore_ordered",
-                                                          "sc_variable",
-                                                          "sc_prim_channel",
-                                                          "tlm_signal",
-                                                          "tlm_fifo",
-                                                          "sc_register",
-                                                          "sc_buffer"};
+constexpr std::array<nonstd::string_view, 16> IGNORED_ENTITIES = {{
+    "tlm_initiator_socket", "sc_export", "sc_thread_process", "sc_signal", "sc_object", "sc_fifo", "sc_method_process", "sc_mutex",
+    "sc_vector", "sc_semaphore_ordered", "sc_variable", "sc_prim_channel", "tlm_signal", "tlm_fifo", "sc_register", "sc_buffer"}};
 
-const std::unordered_set<std::string> module_entities = {
-    "sc_module",      "uvm::uvm_root",    "uvm::uvm_test",       "uvm::uvm_env",    "uvm::uvm_component",
-    "uvm::uvm_agent", "uvm::uvm_monitor", "uvm::uvm_scoreboard", "uvm::uvm_driver", "uvm::uvm_sequencer"};
+// NOLINTNEXTLINE(clang-diagnostic-unused-const-variable) -- Preserve the existing module-kind list.
+constexpr std::array<nonstd::string_view, 10> MODULE_ENTITIES = {{
+    "sc_module", "uvm::uvm_root", "uvm::uvm_test", "uvm::uvm_env", "uvm::uvm_component",
+    "uvm::uvm_agent", "uvm::uvm_monitor", "uvm::uvm_scoreboard", "uvm::uvm_driver", "uvm::uvm_sequencer"}};
 
-std::string indent{"    "};
-std::string operator*(std::string const& str, const unsigned int level) {
+constexpr nonstd::string_view INDENT{"    "};
+std::string operator*(nonstd::string_view str, const unsigned int level) {
     std::ostringstream ss;
     for(unsigned int i = 0; i < level; i++)
         ss << str;
@@ -184,7 +175,7 @@ std::vector<std::string> scan_object(sc_core::sc_object const* obj, Module& curr
     std::string name{obj->basename()};
     if(name.substr(0, 3) == "$$$")
         return {};
-    SCCDEBUG() << indent * level << obj->name() << "(" << obj->kind() << "), id=" << (object_counter + 1);
+    SCCDEBUG() << INDENT * level << obj->name() << "(" << obj->kind() << "), id=" << (object_counter + 1);
     std::string kind{obj->kind()};
     if(auto const* mod = dynamic_cast<sc_core::sc_module const*>(obj)) {
         current_module.submodules.push_back(scan_sc_module(mod, &current_module, level));
@@ -221,7 +212,8 @@ std::vector<std::string> scan_object(sc_core::sc_object const* obj, Module& curr
         auto const* ifptr = dynamic_cast<sc_core::sc_interface const*>(obj);
         currentModule.ports.push_back(Port(obj->name(), name, ifptr, false, obj->kind(), currentModule));
 #endif
-    } else if(ignored_entities.find(kind) == ignored_entities.end()) {
+    } else if(std::find(IGNORED_ENTITIES.begin(), IGNORED_ENTITIES.end(), nonstd::string_view(kind.data(), kind.size())) ==
+              IGNORED_ENTITIES.end()) {
         SCCWARN() << "object not known (" << kind << ")";
     }
     return {};
@@ -311,17 +303,17 @@ void generate_elk(std::ostream& e, Module const& module, unsigned level = 0) {
             num_out++;
     if(!module.ports.size() && !module.submodules.size())
         return;
-    e << indent * level << "node " << module.name << " {"
+    e << INDENT * level << "node " << module.name << " {"
       << "\n";
     level++;
-    e << indent * level << "layout [ size: 50, " << std::max(80U, std::max(num_in, num_out) * 20) << " ]\n";
-    e << indent * level << "portConstraints: FIXED_SIDE\n";
-    e << indent * level << "label \"" << module.name << "\"\n";
+    e << INDENT * level << "layout [ size: 50, " << std::max(80U, std::max(num_in, num_out) * 20) << " ]\n";
+    e << INDENT * level << "portConstraints: FIXED_SIDE\n";
+    e << INDENT * level << "label \"" << module.name << "\"\n";
 
     for(auto& port : module.ports) {
         SCCDEBUG() << "    " << port.name;
         auto side = port.input ? "WEST" : "EAST";
-        e << indent * level << "port " << port.name << " { ^port.side: " << side << " label '" << port.name << "' }\n";
+        e << INDENT * level << "port " << port.name << " { ^port.side: " << side << " label '" << port.name << "' }\n";
     }
 
     for(auto& m : module.submodules)
@@ -332,7 +324,7 @@ void generate_elk(std::ostream& e, Module const& module, unsigned level = 0) {
             for(auto& tgtmod : module.submodules) {
                 for(auto& tgtport : tgtmod->ports) {
                     if(tgtport.port_if == srcport.port_if)
-                        e << indent * level << "edge " << srcport.fullname << " -> " << tgtport.fullname << "\n";
+                        e << INDENT * level << "edge " << srcport.fullname << " -> " << tgtport.fullname << "\n";
                 }
             }
     }
@@ -345,13 +337,13 @@ void generate_elk(std::ostream& e, Module const& module, unsigned level = 0) {
                         if(srcmod->fullname == tgtmod->fullname && tgtport.fullname == srcport.fullname)
                             continue;
                         if(tgtport.port_if == srcport.port_if && tgtport.input)
-                            e << indent * level << "edge " << srcport.fullname << " -> " << tgtport.fullname << "\n";
+                            e << INDENT * level << "edge " << srcport.fullname << " -> " << tgtport.fullname << "\n";
                     }
                 }
         }
     }
     level--;
-    e << indent * level << "}\n"
+    e << INDENT * level << "}\n"
       << "\n";
 }
 

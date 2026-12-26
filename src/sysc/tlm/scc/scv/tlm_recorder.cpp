@@ -27,27 +27,27 @@ namespace tlm {
 namespace scc {
 namespace scv {
 namespace {
-const std::array<std::string, 3> cmd2char{{"READ", "WRITE", "IGNORE"}};
-const std::array<std::string, 7> resp2char{
+constexpr std::array<const char*, 3> CMD2CHAR{{"READ", "WRITE", "IGNORE"}};
+constexpr std::array<const char*, 7> RESP2CHAR{
     {"OK", "INCOMPLETE", "GENERIC_ERROR", "ADDRESS_ERROR", "COMMAND_ERROR", "BURST_ERROR", "BYTE_ENABLE_ERROR"}};
-const std::array<std::string, 3> gp_option2char{{"MIN_PAYLOAD", "FULL_PAYLOAD", "FULL_PAYLOAD_ACCEPTED"}};
-const std::array<std::string, 5> phase2char{{"UNINITIALIZED_PHASE", "BEGIN_REQ", "END_REQ", "BEGIN_RESP", "END_RESP"}};
-const std::array<std::string, 4> dmi2char{{"DMI_ACCESS_NONE", "DMI_ACCESS_READ", "DMI_ACCESS_WRITE", "DMI_ACCESS_READ_WRITE"}};
-const std::array<std::string, 3> sync2char{{"ACCEPTED", "UPDATED", "COMPLETED"}};
+constexpr std::array<const char*, 3> GP_OPTION2CHAR{{"MIN_PAYLOAD", "FULL_PAYLOAD", "FULL_PAYLOAD_ACCEPTED"}};
+constexpr std::array<const char*, 5> PHASE2CHAR{{"UNINITIALIZED_PHASE", "BEGIN_REQ", "END_REQ", "BEGIN_RESP", "END_RESP"}};
+constexpr std::array<const char*, 4> DMI2CHAR{{"DMI_ACCESS_NONE", "DMI_ACCESS_READ", "DMI_ACCESS_WRITE", "DMI_ACCESS_READ_WRITE"}};
+constexpr std::array<const char*, 3> SYNC2CHAR{{"ACCEPTED", "UPDATED", "COMPLETED"}};
 
 } // namespace
 void record(SCVNS scv_tr_handle& handle, tlm::tlm_generic_payload const& o) {
     handle.record_attribute("trans.ptr", reinterpret_cast<uintptr_t>(&o));
     handle.record_attribute("trans.address", o.get_address());
-    handle.record_attribute("trans.cmd", cmd2char.at(o.get_command()));
+    handle.record_attribute("trans.cmd", std::string(CMD2CHAR.at(o.get_command())));
     handle.record_attribute("trans.data_ptr", o.get_data_ptr());
     handle.record_attribute("trans.data_length", o.get_data_length());
-    handle.record_attribute("trans.response", resp2char.at(1 - o.get_response_status()));
+    handle.record_attribute("trans.response", std::string(RESP2CHAR.at(1 - o.get_response_status())));
     handle.record_attribute("trans.dmi_allowed", o.is_dmi_allowed());
     handle.record_attribute("trans.byte_enable", o.get_byte_enable_ptr());
     handle.record_attribute("trans.byte_enable_length", o.get_byte_enable_length());
     handle.record_attribute("trans.streaming_width", o.get_streaming_width());
-    handle.record_attribute("trans.gp_option", gp_option2char.at(o.get_gp_option()));
+    handle.record_attribute("trans.gp_option", std::string(GP_OPTION2CHAR.at(o.get_gp_option())));
     if(o.get_data_length() && o.get_data_length() < 9 && o.get_data_ptr()) {
         uint64_t buf = 0;
         memcpy(&buf, o.get_data_ptr(), o.get_data_length());
@@ -56,17 +56,17 @@ void record(SCVNS scv_tr_handle& handle, tlm::tlm_generic_payload const& o) {
 }
 void record(SCVNS scv_tr_handle& handle, tlm::tlm_phase const& o) {
     unsigned id = o;
-    if(id < phase2char.size())
-        handle.record_attribute("phase", phase2char[id]);
+    if(id < PHASE2CHAR.size())
+        handle.record_attribute("phase", std::string(PHASE2CHAR[id]));
     else
         handle.record_attribute("phase_id", id);
 }
-void record(SCVNS scv_tr_handle& handle, tlm::tlm_sync_enum o) { handle.record_attribute("tlm_sync", sync2char.at(o)); }
+void record(SCVNS scv_tr_handle& handle, tlm::tlm_sync_enum o) { handle.record_attribute("tlm_sync", std::string(SYNC2CHAR.at(o))); }
 void record(SCVNS scv_tr_handle& handle, tlm::tlm_dmi const& o) {
     handle.record_attribute("trans.dmi_ptr", o.get_dmi_ptr());
     handle.record_attribute("trans.start_address", o.get_start_address());
     handle.record_attribute("trans.end_address", o.get_end_address());
-    handle.record_attribute("trans.granted_access", dmi2char.at(o.get_granted_access()));
+    handle.record_attribute("trans.granted_access", std::string(DMI2CHAR.at(o.get_granted_access())));
     handle.record_attribute("trans.read_latency", o.get_read_latency().to_string());
     handle.record_attribute("trans.write_latency", o.get_write_latency().to_string());
 }
@@ -105,6 +105,8 @@ bool register_extensions() {
         tlm_extension_record_registry::get().register_ext_rec(ext.ID, util::make_unique<tlm_id_ext_record>()); // NOLINT
     return true;                                                                                               // NOLINT
 }
+// Registration must run before simulation to populate the extension recorders.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 bool registered = register_extensions();
 
 } // namespace scv

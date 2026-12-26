@@ -169,7 +169,10 @@ struct tl_protocol_types {
 /**
  * definition of the additional protocol phases
  */
+// SystemC requires extended phases to register before simulation starts.
+// NOLINTBEGIN(bugprone-throwing-static-initialization)
 DECLARE_EXTENDED_PHASE(ACK);
+// NOLINTEND(bugprone-throwing-static-initialization)
 /**
  * interface definition for the blocking backward interface. This is need to allow snoop accesses in blocking mode
  */

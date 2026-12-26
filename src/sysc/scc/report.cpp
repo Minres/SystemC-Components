@@ -74,7 +74,7 @@ struct char_hash {
         return hash;
     }
 };
-static class {
+class verbosity_cache {
     std::unordered_map<char const*, sc_core::sc_verbosity, char_hash, char_equal_to> table;
     std::deque<std::string> cache;
     std::mutex mtx;
@@ -98,19 +98,27 @@ public:
         table.clear();
         cache.clear();
     }
-} lut;
+};
+
+verbosity_cache& get_verbosity_cache() {
+    static verbosity_cache cache;
+    return cache;
+}
+// Named CCI originators must be created outside the SystemC module hierarchy.
+// NOLINTBEGIN(bugprone-throwing-static-initialization)
 #ifdef MTI_SYSTEMC
 static const cci::cci_originator originator;
 #else
 static const cci::cci_originator originator("reporting");
 #endif
+// NOLINTEND(bugprone-throwing-static-initialization)
 
 bool& inst_based_logging() {
     thread_local bool active = getenv("SCC_DISABLE_INSTANCE_BASED_LOGGING") == nullptr;
     return active;
 }
 
-static struct ExtLogConfig : public scc::LogConfig {
+struct ExtLogConfig : public scc::LogConfig {
     shared_ptr<spdlog::logger> file_logger;
     shared_ptr<spdlog::logger> console_logger;
 #ifdef USE_C_REGEX
@@ -119,7 +127,7 @@ static struct ExtLogConfig : public scc::LogConfig {
     regex reg_ex;
 #endif
     sc_time cycle_base{0, SC_NS};
-    auto operator=(const scc::LogConfig& o) -> ExtLogConfig& {
+    auto assign_from(const scc::LogConfig& o) -> ExtLogConfig& {
         scc::LogConfig::operator=(o);
         return *this;
     }
@@ -133,7 +141,12 @@ static struct ExtLogConfig : public scc::LogConfig {
     bool initialized{false};
     std::mutex mtx;
     nonstd::optional<cci::cci_broker_handle> broker;
-} log_cfg;
+};
+
+ExtLogConfig& get_log_config() {
+    static ExtLogConfig config;
+    return config;
+}
 
 auto get_tuple(const sc_time& t) -> tuple<sc_time::value_type, sc_time_unit> {
     auto val = t.value();
@@ -180,6 +193,7 @@ auto time2string(const sc_time& t) -> string {
     return oss.str();
 }
 auto compose_message(const sc_report& rep, const scc::LogConfig& cfg) -> const string {
+    auto& log_cfg = get_log_config();
     if(rep.get_severity() > SC_INFO || cfg.log_filter_regex.length() == 0 || rep.get_verbosity() == sc_core::SC_MEDIUM ||
        log_cfg.match(rep.get_msg_type())) {
         stringstream os;
@@ -268,12 +282,14 @@ inline void log2logger(spdlog::logger& logger, const sc_report& rep, const scc::
 }
 
 inline void flush_loggers() {
+    auto& log_cfg = get_log_config();
     log_cfg.console_logger->flush();
     if(log_cfg.file_logger)
         log_cfg.file_logger->flush();
 }
 
 void report_handler(const sc_report& rep, const sc_actions& actions) {
+    auto& log_cfg = get_log_config();
     thread_local bool sc_stop_called = false;
     if(actions & SC_DO_NOTHING)
         return;
@@ -323,6 +339,7 @@ void report_handler(const sc_report& rep, const sc_actions& actions) {
         } catch(const spdlog::spdlog_ex& e) { // NOLINT(bugprone-empty-catch)
                                               // Logging failure must not mask the requested SystemC action.
         }
+        // NOLINTNEXTLINE(bugprone-exception-copy-constructor-throws) -- SystemC SC_THROW requires throwing sc_report.
         throw rep;
     }
     if(sc_time_stamp().value() && !sc_is_running()) {
@@ -378,6 +395,7 @@ static const array<sc_verbosity, 8> verbosity = {SC_NONE,   // scc::log::NONE
                                                  SC_DEBUG}; // scc::log::DBGTRACE
 
 auto scc::stream_redirection::sync() -> int {
+    auto& log_cfg = get_log_config();
     if(level <= log_cfg.level) {
         istringstream buf(str());
         string line;
@@ -391,6 +409,7 @@ auto scc::stream_redirection::sync() -> int {
 }
 
 static void configure_logging() {
+    auto& log_cfg = get_log_config();
     std::lock_guard<mutex> lock(log_cfg.mtx);
     std::lock_guard<mutex> lock2(verbosity_mtx);
     static bool spdlog_initialized = false;
@@ -497,21 +516,23 @@ static void configure_logging() {
     }
 }
 
-void scc::reinit_logging() { reinit_logging(log_cfg.level); }
+void scc::reinit_logging() { reinit_logging(get_log_config().level); }
 
 void scc::reinit_logging(scc::log level) {
+    auto& log_cfg = get_log_config();
     if(log_cfg.install_handler)
         sc_report_handler::set_handler(report_handler);
     log_cfg.level = level;
-    lut.clear();
+    get_verbosity_cache().clear();
     if(!log_cfg.instance_based_log_levels || getenv("SCC_DISABLE_INSTANCE_BASED_LOGGING"))
         inst_based_logging() = false;
     log_cfg.initialized = true;
 }
 
-bool scc::is_logging_initialized() { return log_cfg.initialized; }
+bool scc::is_logging_initialized() { return get_log_config().initialized; }
 
 void scc::init_logging(scc::log level, unsigned type_field_width, bool print_time) {
+    auto& log_cfg = get_log_config();
     log_cfg.msg_type_field_width = type_field_width;
     log_cfg.print_sys_time = print_time;
     log_cfg.level = level;
@@ -520,12 +541,14 @@ void scc::init_logging(scc::log level, unsigned type_field_width, bool print_tim
 }
 
 void scc::init_logging(const scc::LogConfig& log_config) {
-    log_cfg = log_config;
+    auto& log_cfg = get_log_config();
+    log_cfg.assign_from(log_config);
     configure_logging();
     log_cfg.initialized = true;
 }
 
 void scc::set_logging_level(scc::log level) {
+    auto& log_cfg = get_log_config();
     std::lock_guard<mutex> lock(verbosity_mtx);
     log_cfg.level = level;
     sc_report_handler::set_verbosity_level(verbosity[static_cast<unsigned>(level)]);
@@ -534,9 +557,9 @@ void scc::set_logging_level(scc::log level) {
     log_cfg.initialized = true;
 }
 
-auto scc::get_logging_level() -> scc::log { return log_cfg.level; }
+auto scc::get_logging_level() -> scc::log { return get_log_config().level; }
 
-void scc::set_cycle_base(sc_time period) { log_cfg.cycle_base = period; }
+void scc::set_cycle_base(sc_time period) { get_log_config().cycle_base = period; }
 
 auto scc::LogConfig::logLevel(scc::log level) -> scc::LogConfig& {
     this->level = level;
@@ -625,17 +648,17 @@ auto get_log_verbosity_from_broker(string current_name, char const* str, cci::cc
         auto h = broker.get_param_handle(param_name);
         if(h.is_valid()) {
             sc_core::sc_verbosity ret = verbosity.at(std::min<unsigned>(h.get_cci_value().get_int(), verbosity.size() - 1));
-            lut.insert(str, ret);
+            get_verbosity_cache().insert(str, ret);
             return ret;
         } else {
             auto val = broker.get_preset_cci_value(param_name);
             if(val.is_int()) {
                 sc_core::sc_verbosity ret = verbosity.at(std::min<unsigned>(val.get_int(), verbosity.size() - 1));
-                lut.insert(str, ret);
+                get_verbosity_cache().insert(str, ret);
                 return ret;
             } else {
                 if(current_name.empty()) {
-                    lut.insert(str, verb);
+                    get_verbosity_cache().insert(str, verb);
                     return verb;
                 }
                 auto pos = current_name.rfind(".");
@@ -652,9 +675,10 @@ auto get_log_verbosity_from_broker(string current_name, char const* str, cci::cc
 } // namespace
 
 auto scc::get_log_verbosity(char const* str) -> sc_core::sc_verbosity {
+    auto& log_cfg = get_log_config();
     auto global_verb = verbosity[static_cast<unsigned>(log_cfg.level)];
     if(inst_based_logging()) {
-        auto res = lut.get(str);
+        auto res = get_verbosity_cache().get(str);
         if(std::get<0>(res))
             return std::get<1>(res);
         auto* curr_object = sc_core::sc_get_current_object();

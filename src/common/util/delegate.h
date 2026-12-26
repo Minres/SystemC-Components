@@ -242,6 +242,8 @@ private:
 } // namespace util
 /**@}*/
 
+// Standard hash may be specialized for user-defined types.
+// NOLINTBEGIN(bugprone-std-namespace-modification)
 namespace std {
 template <typename R, typename... A> struct hash<util::delegate<R(A...)>> {
     size_t operator()(util::delegate<R(A...)> const& d) const noexcept {
@@ -251,5 +253,6 @@ template <typename R, typename... A> struct hash<util::delegate<R(A...)>> {
     }
 };
 } // namespace std
+// NOLINTEND(bugprone-std-namespace-modification)
 
 #endif /* SC_COMPONENTS_INCL_UTIL_DELEGATE_H_ */
